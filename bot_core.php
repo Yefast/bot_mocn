@@ -1,8 +1,10 @@
 <?php
 /**
  * Athar Media — Direct Claude AI Telegram Bot (Standalone, Zero-DB)
- * Supports text, screenshots/photos (Vision), persistent per-chat memory,
- * and automatic HTML motion/poster file generation + sendDocument delivery.
+ * - Receives single & album (media_group_id) photos/screenshots + persists recent images
+ * - Built-in YEMENAS archive & brand guidelines (yemenas_archive/)
+ * - Persists latest HTML motion for iterative editing in Telegram
+ * - Sends generated HTML + optional High-Res MP4 (if headless Chrome/Edge + ffmpeg exist)
  */
 
 function loadBotEnv(string $envPath): array {
@@ -33,7 +35,7 @@ function tgCall(string $token, string $method, array $params = []): array {
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => $params,
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 35,
+        CURLOPT_TIMEOUT => 45,
         CURLOPT_SSL_VERIFYPEER => false,
     ]);
     $raw = curl_exec($ch);
@@ -41,11 +43,11 @@ function tgCall(string $token, string $method, array $params = []): array {
     return json_decode((string)$raw, true) ?: ['ok' => false];
 }
 
-function tgSendDocument(string $token, int $chatId, string $absPath, string $caption = ''): array {
+function tgSendFile(string $token, int $chatId, string $method, string $field, string $absPath, string $caption = ''): array {
     if (!file_exists($absPath)) return ['ok' => false];
-    $post = ['chat_id' => $chatId, 'document' => new CURLFile($absPath)];
+    $post = ['chat_id' => $chatId, $field => new CURLFile($absPath)];
     if ($caption !== '') $post['caption'] = mb_substr($caption, 0, 900);
-    return tgCall($token, 'sendDocument', $post);
+    return tgCall($token, $method, $post);
 }
 
 function tgSendLong(string $token, int $chatId, string $text, ?array $keyboard = null): void {
@@ -72,7 +74,7 @@ function tgSendLong(string $token, int $chatId, string $text, ?array $keyboard =
 function getMainKeyboard(): array {
     return [
         'inline_keyboard' => [
-            [['text' => '🧹 مسح ذاكرة المحادثة', 'callback_data' => 'cmd:clear']],
+            [['text' => '🧹 مسح ذاكرة المحادثة والصور', 'callback_data' => 'cmd:clear']],
         ],
     ];
 }
@@ -83,7 +85,7 @@ function downloadTgImageDataUrl(string $token, string $fileId): string {
     if ($filePath === '') return '';
     $url = "https://api.telegram.org/file/bot{$token}/{$filePath}";
     $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_SSL_VERIFYPEER => false]);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 35, CURLOPT_SSL_VERIFYPEER => false]);
     $bin = curl_exec($ch);
     curl_close($ch);
     if (!$bin) return '';
@@ -92,79 +94,136 @@ function downloadTgImageDataUrl(string $token, string $fileId): string {
     return "data:{$mime};base64," . base64_encode($bin);
 }
 
-function handleDirectClaudeUpdate(array $cfg, array $update, string $baseDir): array {
+function loadYemenasArchivePrompt(string $baseDir): string {
+    $archDir = "{$baseDir}/yemenas_archive";
+    if (!is_dir($archDir)) return '';
+    $parts = [];
+    foreach (['01_brand_colors_typography.md', '02_services_and_assets.md', '04_voiceover_and_scripts.md', 'yemenas_motion_strategy.md'] as $doc) {
+        $p = "{$archDir}/{$doc}";
+        if (file_exists($p)) {
+            $parts[] = "=== {$doc} ===\n" . mb_substr((string)file_get_contents($p), 0, 2600);
+        }
+    }
+    $assetsList = [];
+    if (is_dir("{$archDir}/assets")) {
+        foreach (scandir("{$archDir}/assets") as $f) {
+            if (preg_match('/\.(png|jpg|jpeg|webp)$/i', $f)) $assetsList[] = "yemenas_archive/assets/{$f}";
+        }
+    }
+    if (!empty($assetsList)) {
+        $parts[] = "=== أصول يمناس المتاحة ===\n" . implode(', ', $assetsList);
+    }
+    return implode("\n\n", $parts);
+}
+
+function tryRenderMp4FromHtml(string $htmlPath, string $mp4Path): array {
+    // Check if ffmpeg + playwright/node or chrome exist on server
+    $ffmpeg = trim((string)@shell_exec(PHP_OS_FAMILY === 'Windows' ? 'where ffmpeg 2>NUL' : 'which ffmpeg 2>/dev/null'));
+    if ($ffmpeg === '') {
+        return ['ok' => false, 'reason' => 'ffmpeg_missing'];
+    }
+    $node = trim((string)@shell_exec(PHP_OS_FAMILY === 'Windows' ? 'where node 2>NUL' : 'which node 2>/dev/null'));
+    $recScript = __DIR__ . '/record_mp4.mjs';
+    if ($node !== '' && file_exists($recScript)) {
+        $cmd = escapeshellarg($node) . ' ' . escapeshellarg($recScript) . ' ' . escapeshellarg($htmlPath) . ' ' . escapeshellarg($mp4Path) . ' 2>&1';
+        @shell_exec($cmd);
+        if (file_exists($mp4Path) && filesize($mp4Path) > 50000) {
+            return ['ok' => true, 'path' => $mp4Path];
+        }
+    }
+    return ['ok' => false, 'reason' => 'renderer_unavailable'];
+}
+
+function handleDirectClaudeMessages(array $cfg, array $messages, string $baseDir): array {
+    if (empty($messages)) return ['ok' => true, 'type' => 'empty'];
     $token = $cfg['TELEGRAM_BOT_TOKEN'];
     $orKey = $cfg['OPENROUTER_API_KEY'];
     $model = $cfg['OPENROUTER_MODEL'];
     $baseUrl = $cfg['BASE_URL'];
 
-    if (!empty($update['callback_query'])) {
-        $cb = $update['callback_query'];
-        $chatId = (int)($cb['message']['chat']['id'] ?? 0);
-        $data = (string)($cb['data'] ?? '');
-        if ($data === 'cmd:clear' && $chatId) {
-            $hf = "{$baseDir}/storage/history_{$chatId}.json";
-            if (file_exists($hf)) @unlink($hf);
-            tgCall($token, 'answerCallbackQuery', ['callback_query_id' => $cb['id'], 'text' => 'تم مسح الذاكرة']);
-            tgCall($token, 'sendMessage', [
-                'chat_id' => $chatId,
-                'text' => "🧹 تم مسح ذاكرة المحادثة. أرسل برومبت أو لقطة شاشة جديدة.",
-                'reply_markup' => json_encode(getMainKeyboard(), JSON_UNESCAPED_UNICODE),
-            ]);
-            return ['ok' => true, 'type' => 'cleared'];
+    $first = $messages[0];
+    $chatId = (int)($first['chat']['id'] ?? 0);
+    if (!$chatId) return ['ok' => true, 'type' => 'no_chat'];
+
+    $storageDir = "{$baseDir}/storage";
+    if (!is_dir($storageDir)) @mkdir($storageDir, 0777, true);
+    $imgCacheFile = "{$storageDir}/images_{$chatId}.json";
+    $histFile = "{$storageDir}/history_{$chatId}.json";
+    $lastHtmlFile = "{$storageDir}/last_html_{$chatId}.html";
+
+    $texts = [];
+    $newImages = [];
+
+    foreach ($messages as $msg) {
+        $t = trim((string)($msg['text'] ?? $msg['caption'] ?? ''));
+        if ($t !== '') $texts[] = $t;
+
+        if (!empty($msg['photo'])) {
+            $best = end($msg['photo']);
+            if (!empty($best['file_id'])) {
+                $dUrl = downloadTgImageDataUrl($token, $best['file_id']);
+                if ($dUrl !== '') $newImages[] = $dUrl;
+            }
+        } elseif (!empty($msg['document']['file_id'])) {
+            $mime = strtolower((string)($msg['document']['mime_type'] ?? ''));
+            $fn = strtolower((string)($msg['document']['file_name'] ?? ''));
+            if (strpos($mime, 'image/') === 0 || preg_match('/\.(png|jpe?g|webp|gif)$/i', $fn)) {
+                $dUrl = downloadTgImageDataUrl($token, $msg['document']['file_id']);
+                if ($dUrl !== '') $newImages[] = $dUrl;
+            }
         }
-        return ['ok' => true, 'type' => 'cb_ignored'];
     }
 
-    $msg = $update['message'] ?? null;
-    if (!$msg) return ['ok' => true, 'type' => 'ignored'];
-
-    $chatId = (int)($msg['chat']['id'] ?? 0);
-    $text = trim((string)($msg['text'] ?? $msg['caption'] ?? ''));
-
-    if ($text === '/start' || $text === '/menu') {
+    $combinedText = trim(implode("\n", $texts));
+    if ($combinedText === '/start' || $combinedText === '/menu') {
         tgCall($token, 'sendMessage', [
             'chat_id' => $chatId,
-            'text' => "🤖 <b>تواصل مباشر مع Claude AI</b>\nأرسل أي برومبت أو لقطات شاشة وسأرد عليك مباشرة أو أنتج لك ملف HTML للموشن/البوستر فوراً.",
+            'text' => "🤖 <b>تواصل مباشر مع Claude AI + أرشيف يمناس</b>\n• أرسل أي صورة/لقطة شاشة (أو ألبوم صور) مع طلبك.\n• يمكنك طلب تعديل أي موشن سابق وسأعدّله مباشرةً.\n• أخرج ملفات HTML عالية الدقة (وMP4 عند توفر ffmpeg على السيرفر).",
             'parse_mode' => 'HTML',
             'reply_markup' => json_encode(getMainKeyboard(), JSON_UNESCAPED_UNICODE),
         ]);
         return ['ok' => true, 'type' => 'start'];
     }
 
-    $images = [];
-    if (!empty($msg['photo'])) {
-        $best = end($msg['photo']);
-        if (!empty($best['file_id'])) {
-            $dUrl = downloadTgImageDataUrl($token, $best['file_id']);
-            if ($dUrl !== '') $images[] = $dUrl;
-        }
-    } elseif (!empty($msg['document']['file_id']) && strpos((string)($msg['document']['mime_type'] ?? ''), 'image/') === 0) {
-        $dUrl = downloadTgImageDataUrl($token, $msg['document']['file_id']);
-        if ($dUrl !== '') $images[] = $dUrl;
+    // Persist newly received images so follow-up text messages can still see them
+    $cachedImages = file_exists($imgCacheFile) ? (json_decode((string)file_get_contents($imgCacheFile), true) ?: []) : [];
+    if (!empty($newImages)) {
+        $cachedImages = array_slice(array_merge($cachedImages, $newImages), -4);
+        file_put_contents($imgCacheFile, json_encode($cachedImages));
     }
+    $imagesToSend = !empty($newImages) ? array_slice($newImages, 0, 4) : array_slice($cachedImages, -2);
 
-    if ($text === '' && empty($images)) return ['ok' => true, 'type' => 'empty'];
-    if ($text === '') $text = 'حلّل الصورة المرفقة ونفّذ المطلوب باحترافية.';
+    if ($combinedText === '' && !empty($newImages)) {
+        $cnt = count($newImages);
+        tgCall($token, 'sendMessage', [
+            'chat_id' => $chatId,
+            'text' => "📸 تم استلام وحفظ <b>{$cnt}</b> صورة/لقطة شاشة بنجاح.\nأرسل الآن طلبك أو البرومبت لتحليلها وتنفيذ الموشن/التصميم!",
+            'parse_mode' => 'HTML',
+            'reply_markup' => json_encode(getMainKeyboard(), JSON_UNESCAPED_UNICODE),
+        ]);
+        return ['ok' => true, 'type' => 'images_cached', 'count' => $cnt];
+    }
+    if ($combinedText === '' && empty($imagesToSend)) return ['ok' => true, 'type' => 'empty'];
 
-    $storageDir = "{$baseDir}/storage";
-    if (!is_dir($storageDir)) @mkdir($storageDir, 0777, true);
-    $histFile = "{$storageDir}/history_{$chatId}.json";
     $history = file_exists($histFile) ? (json_decode((string)file_get_contents($histFile), true) ?: []) : [];
-    $history = array_slice($history, -10);
+    $history = array_slice($history, -8);
+    $yemenasContext = loadYemenasArchivePrompt($baseDir);
+    $lastHtmlContext = file_exists($lastHtmlFile) ? mb_substr((string)file_get_contents($lastHtmlFile), 0, 12000) : '';
 
     $sys = "أنت Claude (مخرج ومصمم ومبرمج مباشر) تتواصل مع المستخدم عبر تيليجرام بدون أي وسيط.\n"
         . "- حلّل الصور ولقطات الشاشة المرفقة بدقة.\n"
-        . "- عند طلب موشن جرافيك أو بوستر أو صفحة تفاعلية، أخرج ملف HTML واحد ذاتي الاحتواء كامل من <!doctype html> إلى </html> مع GSAP 3.12.5 وخطوط عربية Cairo/IBM Plex Sans Arabic واتجاه dir=\"rtl\".";
+        . "- عند طلب موشن جرافيك أو بوستر أو تعديل الموشن السابق: أخرج ملف HTML واحد ذاتي الاحتواء كامل من <!doctype html> إلى </html> مع GSAP 3.12.5 وخطوط عربية Cairo/Orbitron واتجاه dir=\"rtl\" بدقة عالية (Vector SVG/CSS حادة).\n\n"
+        . ($yemenasContext !== '' ? "=== أرشيف ومرجع يمناس الرسمي ===\n{$yemenasContext}\n\n" : '')
+        . ($lastHtmlContext !== '' ? "=== آخر كود موشن/تصميم أنتجته للمستخدم (استخدمه إذا طلب التعديل عليه) ===\n{$lastHtmlContext}\n" : '');
 
-    $messages = [['role' => 'system', 'content' => $sys]];
-    foreach ($history as $h) $messages[] = $h;
-    if (!empty($images)) {
-        $parts = [['type' => 'text', 'text' => $text]];
-        foreach ($images as $im) $parts[] = ['type' => 'image_url', 'image_url' => ['url' => $im]];
-        $messages[] = ['role' => 'user', 'content' => $parts];
+    $apiMsgs = [['role' => 'system', 'content' => $sys]];
+    foreach ($history as $h) $apiMsgs[] = $h;
+    if (!empty($imagesToSend)) {
+        $parts = [['type' => 'text', 'text' => $combinedText]];
+        foreach ($imagesToSend as $im) $parts[] = ['type' => 'image_url', 'image_url' => ['url' => $im]];
+        $apiMsgs[] = ['role' => 'user', 'content' => $parts];
     } else {
-        $messages[] = ['role' => 'user', 'content' => $text];
+        $apiMsgs[] = ['role' => 'user', 'content' => $combinedText];
     }
 
     tgCall($token, 'sendChatAction', ['chat_id' => $chatId, 'action' => 'typing']);
@@ -172,10 +231,10 @@ function handleDirectClaudeUpdate(array $cfg, array $update, string $baseDir): a
     $ch = curl_init('https://openrouter.ai/api/v1/chat/completions');
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode(['model' => $model, 'max_tokens' => 9000, 'messages' => $messages], JSON_UNESCAPED_UNICODE),
+        CURLOPT_POSTFIELDS => json_encode(['model' => $model, 'max_tokens' => 9500, 'messages' => $apiMsgs], JSON_UNESCAPED_UNICODE),
         CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $orKey],
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 110,
+        CURLOPT_TIMEOUT => 120,
         CURLOPT_SSL_VERIFYPEER => false,
     ]);
     $raw = curl_exec($ch);
@@ -189,8 +248,8 @@ function handleDirectClaudeUpdate(array $cfg, array $update, string $baseDir): a
         return ['ok' => false, 'http' => $http];
     }
 
-    $history[] = ['role' => 'user', 'content' => mb_substr($text, 0, 1200)];
-    $history[] = ['role' => 'assistant', 'content' => mb_substr($reply, 0, 2000)];
+    $history[] = ['role' => 'user', 'content' => mb_substr($combinedText, 0, 1200)];
+    $history[] = ['role' => 'assistant', 'content' => mb_substr($reply, 0, 1500)];
     file_put_contents($histFile, json_encode($history, JSON_UNESCAPED_UNICODE));
 
     $htmlOut = '';
@@ -203,14 +262,48 @@ function handleDirectClaudeUpdate(array $cfg, array $update, string $baseDir): a
     if ($htmlOut !== '') {
         $prodDir = "{$baseDir}/productions";
         if (!is_dir($prodDir)) @mkdir($prodDir, 0777, true);
-        $fname = "tg_{$chatId}_" . date('Ymd_His') . ".html";
-        $abs = "{$prodDir}/{$fname}";
-        file_put_contents($abs, $htmlOut);
-        $link = $baseUrl !== '' ? "{$baseUrl}/productions/{$fname}" : $fname;
-        tgSendDocument($token, $chatId, $abs, "🎬 تم الإنتاج مباشرة من Claude!\n🔗 {$link}");
-        return ['ok' => true, 'type' => 'html_sent', 'file' => $fname];
+        $slug = "tg_{$chatId}_" . date('Ymd_His');
+        $absHtml = "{$prodDir}/{$slug}.html";
+        $absMp4 = "{$prodDir}/{$slug}.mp4";
+        file_put_contents($absHtml, $htmlOut);
+        file_put_contents($lastHtmlFile, $htmlOut); // Persist full HTML for future edits!
+
+        $link = $baseUrl !== '' ? "{$baseUrl}/productions/{$slug}.html" : "{$slug}.html";
+        tgSendFile($token, $chatId, 'sendDocument', 'document', $absHtml, "🎬 تم إنتاج/تعديل الموشن مباشرة!\n🔗 {$link}");
+
+        $mp4Res = tryRenderMp4FromHtml($absHtml, $absMp4);
+        if (!empty($mp4Res['ok'])) {
+            tgSendFile($token, $chatId, 'sendVideo', 'video', $absMp4, "🎥 نسخة الفيديو عالية الدقة (MP4)");
+        }
+        return ['ok' => true, 'type' => 'html_sent', 'file' => "{$slug}.html", 'mp4' => !empty($mp4Res['ok'])];
     }
 
     tgSendLong($token, $chatId, htmlspecialchars($reply, ENT_QUOTES, 'UTF-8'), getMainKeyboard());
     return ['ok' => true, 'type' => 'text_sent'];
+}
+
+function handleDirectClaudeUpdate(array $cfg, array $update, string $baseDir): array {
+    $token = $cfg['TELEGRAM_BOT_TOKEN'];
+    if (!empty($update['callback_query'])) {
+        $cb = $update['callback_query'];
+        $chatId = (int)($cb['message']['chat']['id'] ?? 0);
+        if (($cb['data'] ?? '') === 'cmd:clear' && $chatId) {
+            foreach (["history_{$chatId}.json", "images_{$chatId}.json", "last_html_{$chatId}.html"] as $f) {
+                $p = "{$baseDir}/storage/{$f}";
+                if (file_exists($p)) @unlink($p);
+            }
+            tgCall($token, 'answerCallbackQuery', ['callback_query_id' => $cb['id'], 'text' => 'تم مسح الذاكرة والصور']);
+            tgCall($token, 'sendMessage', [
+                'chat_id' => $chatId,
+                'text' => "🧹 تم مسح الذاكرة والصور وآخر HTML. أرسل برومبت أو لقطات شاشة جديدة.",
+                'reply_markup' => json_encode(getMainKeyboard(), JSON_UNESCAPED_UNICODE),
+            ]);
+            return ['ok' => true, 'type' => 'cleared'];
+        }
+        return ['ok' => true, 'type' => 'cb_ignored'];
+    }
+    if (!empty($update['message'])) {
+        return handleDirectClaudeMessages($cfg, [$update['message']], $baseDir);
+    }
+    return ['type' => 'ignored'];
 }

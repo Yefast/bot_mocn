@@ -15,14 +15,28 @@ $offsetFile = __DIR__ . '/storage/offset.txt';
 if (!is_dir(__DIR__ . '/storage')) @mkdir(__DIR__ . '/storage', 0777, true);
 $offset = file_exists($offsetFile) ? (int)file_get_contents($offsetFile) : 0;
 
-echo "Direct Claude Telegram Poller started...\n";
+echo "Direct Claude Telegram Poller (Album + Vision + Yemenas Archive) started...\n";
 while (true) {
     $res = tgCall($cfg['TELEGRAM_BOT_TOKEN'], 'getUpdates', ['offset' => $offset, 'timeout' => 25]);
     if (!empty($res['ok']) && !empty($res['result'])) {
+        $groups = [];
         foreach ($res['result'] as $upd) {
             $offset = max($offset, ((int)$upd['update_id']) + 1);
             file_put_contents($offsetFile, (string)$offset);
-            handleDirectClaudeUpdate($cfg, $upd, __DIR__);
+
+            if (!empty($upd['callback_query'])) {
+                handleDirectClaudeUpdate($cfg, $upd, __DIR__);
+                continue;
+            }
+            $msg = $upd['message'] ?? null;
+            if (!$msg) continue;
+            $chatId = (int)($msg['chat']['id'] ?? 0);
+            $mgId = (string)($msg['media_group_id'] ?? '');
+            $key = $mgId !== '' ? "{$chatId}:mg:{$mgId}" : "{$chatId}:msg:" . ($msg['message_id'] ?? uniqid());
+            $groups[$key][] = $msg;
+        }
+        foreach ($groups as $batch) {
+            handleDirectClaudeMessages($cfg, $batch, __DIR__);
         }
     }
     sleep(1);
