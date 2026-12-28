@@ -1,0 +1,3 @@
+.env
+storage/*.json
+productions/*.html
