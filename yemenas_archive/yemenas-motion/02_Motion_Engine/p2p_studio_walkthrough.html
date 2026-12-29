@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>YEMNAS | P2P 3D Studio Walkthrough</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Inter:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; background: #05070e; overflow: hidden;
+      font-family: 'Cairo', 'Inter', sans-serif; color: #f8fafc;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #viewport {
+      position: relative; width: 1080px; height: 1920px; overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #171d3d 0%, #090d1e 55%, #04060d 100%);
+    }
+    /* Subtle studio film grain & top specular light */
+    .studio-light {
+      position: absolute; top: -280px; left: 50%; transform: translateX(-50%);
+      width: 1200px; height: 650px; border-radius: 50%;
+      background: radial-gradient(ellipse, rgba(56,189,248,0.16), rgba(124,58,237,0.10), transparent 70%);
+      pointer-events: none; z-index: 1;
+    }
+    .vignette {
+      position: absolute; inset: 0; z-index: 60; pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 58%, rgba(3,5,11,0.75) 100%);
+    }
+
+    /* Minimalist Editorial Header */
+    .brand-bar {
+      position: absolute; top: 56px; left: 60px; right: 60px;
+      display: flex; justify-content: space-between; align-items: center;
+      z-index: 50; direction: ltr;
+    }
+    .brand-left { display: flex; align-items: center; gap: 14px; }
+    .y-mark {
+      width: 52px; height: 52px; border-radius: 14px; background: #fff;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+    }
+    .brand-name { font-family: 'Inter', sans-serif; font-size: 26px; font-weight: 800; letter-spacing: 3px; color: #f1f5f9; }
+    .step-label {
+      font-size: 24px; font-weight: 700; color: #94a3b8;
+      padding: 8px 20px; border-radius: 999px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      backdrop-filter: blur(12px);
+    }
+
+    .scene {
+      position: absolute; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none; perspective: 1600px;
+    }
+
+    /* Editorial Typography (No cheesy neon boxes) */
+    .editorial-h1 {
+      font-size: 74px; font-weight: 900; line-height: 1.22; text-align: center;
+      letter-spacing: -0.5px; color: #ffffff;
+    }
+    .editorial-sub {
+      margin-top: 20px; font-size: 34px; font-weight: 600; color: #94a3b8; text-align: center;
+    }
+    .accent-span {
+      background: linear-gradient(90deg, #60a5fa, #c084fc);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+
+    /* 3D Camera Rig for Live UI Walkthrough */
+    .cam-rig {
+      position: relative; width: 520px; height: 1060px;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+    .device-shell {
+      width: 100%; height: 100%; border-radius: 56px; padding: 14px;
+      background: linear-gradient(145deg, #2d3748, #0f172a 55%, #1e1b4b);
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 50px 120px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.06);
+      position: relative;
+    }
+    .device-screen {
+      width: 100%; height: 100%; border-radius: 44px; overflow: hidden;
+      position: relative; background: #0b1026;
+    }
+    .device-screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+    /* Live Simulated Input Overlays on exact KYC coordinates */
+    .live-input {
+      position: absolute; right: 48px; width: 396px; height: 40px;
+      border-radius: 10px; padding: 0 14px;
+      display: flex; align-items: center; justify-content: flex-start;
+      font-size: 18px; font-weight: 700; color: #f8fafc;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1.5px solid rgba(56, 189, 248, 0.85);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+      opacity: 0; z-index: 15;
+    }
+    .caret {
+      display: inline-block; width: 2px; height: 20px; background: #38bdf8; margin-right: 4px;
+    }
+    .focus-ring {
+      position: absolute; border-radius: 12px;
+      border: 2.5px solid #38bdf8;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.55);
+      pointer-events: none; z-index: 18; opacity: 0;
+    }
+    .p2p-dropdown {
+      position: absolute; top: 215px; left: 54px; width: 240px;
+      border-radius: 16px; padding: 10px;
+      background: rgba(15, 23, 52, 0.97);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.85);
+      display: flex; flex-direction: column; gap: 6px;
+      z-index: 22; opacity: 0;
+    }
+    .dd-item {
+      padding: 10px 14px; border-radius: 10px; font-size: 18px; font-weight: 700;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .dd-item.active { background: rgba(37, 99, 235, 0.45); color: #fff; }
+
+    /* Sleek Cursor + Ripple */
+    .studio-cursor {
+      position: absolute; z-index: 30; pointer-events: none;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,0.7));
+    }
+    .click-ripple {
+      position: absolute; width: 54px; height: 54px; border-radius: 50%;
+      border: 3px solid #38bdf8; background: rgba(56,189,248,0.22);
+      transform: translate(-50%, -50%) scale(0); z-index: 28; opacity: 0;
+    }
+
+    /* Scene 4: Apple/Stripe Glass Settlement Sheet */
+    .glass-toast {
+      width: 840px; padding: 48px 52px; border-radius: 36px;
+      background: rgba(17, 24, 48, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(28px);
+      box-shadow: 0 40px 100px rgba(0,0,0,0.75);
+      display: flex; flex-direction: column; gap: 28px;
+    }
+    .toast-row { display: flex; justify-content: space-between; align-items: center; }
+    .amount-big {
+      font-family: 'Inter', sans-serif; font-size: 78px; font-weight: 800;
+      color: #ffffff; direction: ltr; letter-spacing: -1px;
+    }
+    .divider { height: 1px; width: 100%; background: rgba(255,255,255,0.08); }
+
+    /* Scene 5: Clean Brand Lockup */
+    .cta-clean {
+      margin-top: 44px; padding: 24px 68px; border-radius: 999px;
+      background: linear-gradient(90deg, #2563eb, #7c3aed);
+      font-family: 'Inter', sans-serif; font-size: 38px; font-weight: 800; letter-spacing: 2px;
+      direction: ltr; box-shadow: 0 20px 60px rgba(37,99,235,0.45);
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <div class="studio-light"></div>
+
+    <div class="brand-bar">
+      <div class="brand-left">
+        <div class="y-mark"><svg width="30" height="30" viewBox="0 0 100 100" fill="none"><path d="M18 16H38L50 42L62 16H82L59 58V86H41V58L18 16Z" fill="#0f172a"/></svg></div>
+        <div class="brand-name">YEMNAS</div>
+      </div>
+      <div class="step-label" id="topStep">دليل P2P التفاعلي</div>
+    </div>
+
+    <!-- SCENE 1 (0.0 - 3.2s): EDITORIAL HOOK -->
+    <div class="scene" id="scene1">
+      <div class="editorial-h1" style="padding: 0 60px;">كيف تشتري عملاتك الرقمية<br><span class="accent-span">من P2P يمناس؟</span></div>
+      <div class="editorial-sub">شرح عملي خطوة بخطوة داخل التطبيق</div>
+    </div>
+
+    <!-- SCENE 2 & 3 (3.2 - 16.5s): 3D FAST-PUSH INTERACTIVE WALKTHROUGH -->
+    <div class="scene" id="sceneWalk">
+      <div style="position:absolute; top:140px; left:60px; right:60px; text-align:center; z-index:40;">
+        <div class="editorial-h1" id="walkTitle" style="font-size: 52px;">أولاً: توثيق الحساب</div>
+        <div class="editorial-sub" id="walkSub" style="margin-top:8px; font-size:30px;">تعبئة البيانات والضغط على التالي</div>
+      </div>
+
+      <div class="cam-rig" id="camRig" style="margin-top: 160px;">
+        <div class="device-shell">
+          <div class="device-screen">
+            <!-- Screen A: KYC Form -->
+            <img src="mobile_shots/101_kyc_01_top.jpg" id="uiKyc">
+            <!-- Live Typing Overlays on KYC fields -->
+            <div class="live-input" id="inName" style="top: 432px;"><span id="txtName"></span><span class="caret" id="cName"></span></div>
+            <div class="live-input" id="inDoc" style="top: 500px; direction:ltr; justify-content:flex-end;"><span id="txtDoc"></span><span class="caret" id="cDoc"></span></div>
+
+            <!-- Screen B: P2P Market -->
+            <img src="assets/screen_p2p.png" id="uiP2p" style="opacity:0;">
+            <div class="focus-ring" id="focusRing"></div>
+            <div class="p2p-dropdown" id="p2pDrop">
+              <div class="dd-item active"><span>الكريمي (Kuraimi)</span><span>✓</span></div>
+              <div class="dd-item"><span>جوالي (Jawali)</span></div>
+              <div class="dd-item"><span>فلوسك (Floosak)</span></div>
+              <div class="dd-item"><span>ون كاش (ONE Cash)</span></div>
+            </div>
+
+            <div class="click-ripple" id="ripple"></div>
+            <svg class="studio-cursor" id="cursor" width="44" height="44" viewBox="0 0 24 24" fill="#ffffff" stroke="#0f172a" stroke-width="1.5">
+              <path d="M4 2l16 11-7 2 4 7-3 1.5-4-7-6 4z"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCENE 4 (16.5 - 21.5s): APPLE/STRIPE GLASS SETTLEMENT -->
+    <div class="scene" id="scene4">
+      <div class="editorial-h1" style="font-size: 56px; margin-bottom: 44px;">استلام الرصيد <span class="accent-span">في محفظتك</span></div>
+      <div class="glass-toast" id="s4Toast">
+        <div class="toast-row">
+          <div style="display:flex; align-items:center; gap:18px;">
+            <img src="assets/j_usdt.png" style="width:74px;height:74px;border-radius:50%;">
+            <div>
+              <div style="font-size:32px;font-weight:800;">شراء USDT — P2P</div>
+              <div style="font-size:24px;color:#94a3b8;">الضمان المحرر • الكريمي</div>
+            </div>
+          </div>
+          <div style="font-size:24px;font-weight:800;color:#34d399;">مكتمل ✓</div>
+        </div>
+        <div class="divider"></div>
+        <div class="toast-row">
+          <div style="font-size:26px;color:#94a3b8;">المبلغ المضاف</div>
+          <div class="amount-big" id="s4Amount">+0.00 USDT</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCENE 5 (21.5 - 25.0s): EDITORIAL LOCKUP -->
+    <div class="scene" id="scene5">
+      <div class="y-mark" style="width:160px;height:160px;border-radius:38px;"><svg width="94" height="94" viewBox="0 0 100 100" fill="none"><path d="M18 16H38L50 42L62 16H82L59 58V86H41V58L18 16Z" fill="#0f172a"/></svg></div>
+      <div class="editorial-h1" style="margin-top:44px; font-size:66px;">تداول P2P بثقة</div>
+      <div class="editorial-sub">كل المحافظ اليمنية في منصة واحدة</div>
+      <div class="cta-clean" id="s5Cta">YEMENAS.COM</div>
+    </div>
+
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const DURATION = 25.0;
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const invLerp = (a, b, v) => clamp((v - a) / (b - a));
+    const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+    const easeInOutCubic = t => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2;
+    const easeOutBack = (t, s = 1.4) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+
+    function sceneAlpha(t, s, e, f = 0.3) {
+      if (t < s - f || t > e + f) return 0;
+      return Math.min(invLerp(s - f*0.2, s + f, t), 1 - invLerp(e - f, e + f*0.2, t));
+    }
+
+    window.setTime = function(t) {
+      t = clamp(t, 0, DURATION);
+
+      // SCENE 1 (0.0 - 3.2s)
+      const s1 = document.getElementById('scene1'), a1 = sceneAlpha(t, 0.0, 3.2, 0.28);
+      s1.style.opacity = a1;
+      if (a1 > 0) {
+        const p = easeOutCubic(invLerp(0.1, 0.9, t));
+        s1.style.transform = `translateY(${(1 - p) * 40}px)`;
+      }
+
+      // SCENE 2 & 3: 3D FAST-PUSH INTERACTIVE WALKTHROUGH (3.2 - 16.5s)
+      const sw = document.getElementById('sceneWalk'), aw = sceneAlpha(t, 3.2, 16.5, 0.28);
+      sw.style.opacity = aw;
+      if (aw > 0) {
+        const isP2P = t >= 9.4;
+        document.getElementById('uiKyc').style.opacity = isP2P ? 0 : 1;
+        document.getElementById('uiP2p').style.opacity = isP2P ? 1 : 0;
+        document.getElementById('inName').style.opacity = (!isP2P && t >= 4.2) ? 1 : 0;
+        document.getElementById('inDoc').style.opacity = (!isP2P && t >= 6.0) ? 1 : 0;
+
+        // Dynamic 3D Camera Push-In keyframes (smoothly interpolates zoom & pan!)
+        let sc = 0.92, tx = 0, ty = 0, ry = -14, rx = 10;
+        if (t < 4.2) {
+          const p = easeOutCubic(invLerp(3.2, 4.2, t));
+          sc = lerp(0.85, 1.0, p); ry = lerp(-24, -8, p); rx = lerp(18, 4, p);
+          document.getElementById('topStep').textContent = 'الخطوة 1: توثيق الحساب';
+          document.getElementById('walkTitle').innerHTML = 'أولاً: <span class="accent-span">توثيق الحساب</span>';
+          document.getElementById('walkSub').textContent = 'تعبئة الاسم ورقم الوثيقة داخل التطبيق';
+        } else if (t < 7.6) {
+          // FAST 3D PUSH-IN onto KYC Input Fields!
+          const p = easeInOutCubic(invLerp(4.2, 4.9, t));
+          sc = lerp(1.0, 1.62, p); ty = lerp(0, 65, p); ry = lerp(-8, 4, p); rx = 0;
+          const nameStr = 'أحمد علي اليماني';
+          const nCount = Math.floor(invLerp(4.5, 5.7, t) * nameStr.length);
+          document.getElementById('txtName').textContent = nameStr.slice(0, nCount);
+          document.getElementById('cName').style.opacity = t < 5.9 ? 1 : 0;
+          const docStr = '01010012345';
+          const dCount = Math.floor(invLerp(6.1, 7.2, t) * docStr.length);
+          document.getElementById('txtDoc').textContent = docStr.slice(0, dCount);
+          document.getElementById('cDoc').style.opacity = t >= 6.0 && t < 7.4 ? 1 : 0;
+        } else if (t < 9.4) {
+          // Push down to "التالي: صور الوثيقة" button & click
+          const p = easeInOutCubic(invLerp(7.6, 8.1, t));
+          sc = lerp(1.62, 1.48, p); ty = lerp(65, -180, p); ry = lerp(4, 0, p); rx = 0;
+          const cur = document.getElementById('cursor');
+          const cp = easeOutCubic(invLerp(7.8, 8.4, t));
+          cur.style.left = `${lerp(360, 240, cp)}px`; cur.style.top = `${lerp(520, 625, cp)}px`;
+          const rp = invLerp(8.45, 8.95, t);
+          const rip = document.getElementById('ripple');
+          rip.style.left = '240px'; rip.style.top = '625px';
+          rip.style.opacity = rp > 0 && rp < 1 ? (1 - rp) : 0;
+          rip.style.transform = `translate(-50%,-50%) scale(${0.3 + rp*1.5})`;
+        } else if (t < 13.0) {
+          // FAST PUSH onto P2P Top Bar ("شراء" & "كل وسائل الدفع")
+          document.getElementById('topStep').textContent = 'الخطوة 2: سوق P2P';
+          document.getElementById('walkTitle').innerHTML = 'ثانياً: <span class="accent-span">اختر شراء ووسيلة الدفع</span>';
+          document.getElementById('walkSub').textContent = 'تحديد نوع الصفقة والمحفظة اليمنية المناسبة';
+          const p = easeInOutCubic(invLerp(9.4, 10.1, t));
+          sc = lerp(1.05, 1.68, p); ty = lerp(-60, 410, p); ry = lerp(14, -3, p); rx = 0;
+
+          const cur = document.getElementById('cursor');
+          const cp = easeOutCubic(invLerp(10.1, 10.9, t));
+          cur.style.left = `${lerp(120, 395, cp)}px`; cur.style.top = `${lerp(320, 178, cp)}px`;
+          // Highlight "شراء" then move to "كل وسائل الدفع"
+          const ring = document.getElementById('focusRing');
+          if (t < 11.4) {
+            ring.style.opacity = 1; ring.style.left = '368px'; ring.style.top = '158px'; ring.style.width = '54px'; ring.style.height = '38px';
+          } else {
+            const cp2 = easeOutCubic(invLerp(11.4, 12.0, t));
+            cur.style.left = `${lerp(395, 220, cp2)}px`; cur.style.top = `${lerp(178, 178, cp2)}px`;
+            ring.style.left = '130px'; ring.style.top = '156px'; ring.style.width = '185px'; ring.style.height = '40px';
+          }
+          document.getElementById('p2pDrop').style.opacity = easeOutBack(invLerp(12.1, 12.5, t));
+        } else {
+          // Move to "+ إعلان" or Confirm Offer
+          document.getElementById('p2pDrop').style.opacity = 0;
+          document.getElementById('topStep').textContent = 'الخطوة 3: تأكيد الطلب';
+          document.getElementById('walkTitle').innerHTML = 'ثالثاً: <span class="accent-span">اختر العرض أو انشر إعلانك</span>';
+          document.getElementById('walkSub').textContent = 'حجز الضمان تلقائياً حتى إتمام التحويل';
+          const p = easeInOutCubic(invLerp(13.0, 13.7, t));
+          sc = lerp(1.68, 1.55, p); ty = lerp(410, 290, p); ry = lerp(-3, 5, p); rx = 0;
+          const ring = document.getElementById('focusRing');
+          ring.style.opacity = 1; ring.style.left = '204px'; ring.style.top = '310px'; ring.style.width = '112px'; ring.style.height = '44px';
+          const cur = document.getElementById('cursor');
+          const cp = easeOutCubic(invLerp(13.6, 14.3, t));
+          cur.style.left = `${lerp(220, 260, cp)}px`; cur.style.top = `${lerp(178, 332, cp)}px`;
+          const rp = invLerp(14.4, 15.0, t);
+          const rip = document.getElementById('ripple');
+          rip.style.left = '260px'; rip.style.top = '332px';
+          rip.style.opacity = rp > 0 && rp < 1 ? (1 - rp) : 0;
+          rip.style.transform = `translate(-50%,-50%) scale(${0.3 + rp*1.5})`;
+        }
+
+        document.getElementById('camRig').style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${sc}) rotateY(${ry}deg) rotateX(${rx}deg)`;
+      }
+
+      // SCENE 4 (16.5 - 21.5s): APPLE/STRIPE GLASS SETTLEMENT
+      const s4 = document.getElementById('scene4'), a4 = sceneAlpha(t, 16.5, 21.5, 0.3);
+      s4.style.opacity = a4;
+      if (a4 > 0) {
+        document.getElementById('topStep').textContent = 'الخطوة 4: استلام الرصيد';
+        const p = easeOutBack(invLerp(16.55, 17.2, t));
+        document.getElementById('s4Toast').style.transform = `translateY(${(1 - p)*50}px) scale(${0.92 + 0.08*p})`;
+        const val = easeOutCubic(invLerp(16.8, 18.6, t)) * 500;
+        document.getElementById('s4Amount').textContent = `+${val.toFixed(2)} USDT`;
+      }
+
+      // SCENE 5 (21.5 - 25.0s): EDITORIAL LOCKUP
+      const s5 = document.getElementById('scene5'), a5 = sceneAlpha(t, 21.5, 25.2, 0.3);
+      s5.style.opacity = a5;
+      if (a5 > 0) {
+        document.getElementById('topStep').textContent = 'YEMENAS.COM';
+        const p = easeOutCubic(invLerp(21.6, 22.3, t));
+        s5.style.transform = `scale(${0.92 + 0.08*p})`;
+      }
+    };
+  </script>
+</body>
+</html>

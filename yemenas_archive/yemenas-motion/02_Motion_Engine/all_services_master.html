@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>YEMNAS | كل خدمات يمناس — النسخة الإبداعية v2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; background: #04060e; overflow: hidden;
+      font-family: 'Cairo', 'Inter', sans-serif; color: #f8fafc;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #viewport {
+      position: relative; width: 1080px; height: 1920px; overflow: hidden;
+      background: #050816;
+    }
+    #camera { position: absolute; inset: 0; transform-origin: center center; will-change: transform; }
+    canvas#bgCanvas, canvas#globeCanvas { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+    canvas#bgCanvas { z-index: 1; }
+    canvas#globeCanvas { z-index: 4; pointer-events: none; }
+    .vignette {
+      position: absolute; inset: 0; z-index: 60; pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 54%, rgba(3,5,12,0.82) 100%);
+    }
+
+    .brand-bar {
+      position: absolute; top: 50px; left: 56px; right: 56px;
+      display: flex; justify-content: space-between; align-items: center;
+      z-index: 50; direction: ltr;
+    }
+    .brand-left { display: flex; align-items: center; gap: 14px; }
+    .brand-left img { width: 58px; height: 58px; border-radius: 15px; box-shadow: 0 0 28px rgba(56,189,248,0.5); }
+    .brand-txt { font-family: 'Inter', sans-serif; font-size: 30px; font-weight: 800; letter-spacing: 3px; }
+    .pill-tag {
+      padding: 8px 22px; border-radius: 999px; font-family: 'Inter', sans-serif; font-size: 20px; font-weight: 800;
+      background: rgba(56,189,248,0.14); border: 1.5px solid rgba(56,189,248,0.55); color: #e0f2fe;
+    }
+
+    .scene {
+      position: absolute; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none; perspective: 1500px;
+    }
+    .title-xl { font-size: 76px; font-weight: 900; line-height: 1.2; text-align: center; text-shadow: 0 10px 36px rgba(0,0,0,0.75); }
+    .title-lg { font-size: 62px; font-weight: 900; line-height: 1.2; text-align: center; text-shadow: 0 8px 30px rgba(0,0,0,0.7); }
+    .accent { background: linear-gradient(90deg, #38bdf8, #e879f9, #38bdf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+    /* OPUS-STYLE KINETIC CAPTIONS (Floating Punchy Words + Highlight Sweep, NO flat gray box) */
+    .kinetic-stage {
+      position: absolute; bottom: 200px; left: 60px; right: 60px;
+      display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px;
+      z-index: 48; pointer-events: none;
+    }
+    .k-word {
+      font-size: 46px; font-weight: 900; color: rgba(255,255,255,0.28);
+      text-shadow: 0 6px 24px rgba(0,0,0,0.85);
+      display: inline-block; transform-origin: center bottom;
+    }
+    .k-word.on {
+      color: #ffffff;
+    }
+    .k-word.hi {
+      color: #ffffff;
+      padding: 4px 22px; border-radius: 16px;
+      background: linear-gradient(90deg, #2563eb, #7c3aed);
+      box-shadow: 0 8px 30px rgba(124,58,237,0.6), 0 0 24px rgba(56,189,248,0.45);
+    }
+
+    /* SCENE 1: OFFICIAL LOGO + LIGHT SWEEP */
+    .official-hero-logo {
+      width: 340px; height: 340px; border-radius: 48px; overflow: hidden; position: relative;
+      box-shadow: 0 0 90px rgba(56,189,248,0.55), 0 0 140px rgba(124,58,237,0.5);
+      border: 2px solid rgba(255,255,255,0.22);
+    }
+    .official-hero-logo img { width: 100%; height: 100%; object-fit: cover; }
+    .logo-sweep {
+      position: absolute; top: -40px; bottom: -40px; width: 110px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.75), transparent);
+      transform: rotate(25deg); pointer-events: none;
+    }
+
+    /* SCENE 2 & 3: 3D GLOBE CORE + ORBITING BADGES */
+    .core-phone {
+      position: absolute; left: 540px; top: 900px; transform: translate(-50%,-50%);
+      width: 330px; height: 670px; border-radius: 44px; padding: 10px; z-index: 8;
+      background: linear-gradient(145deg, #334155, #0f172a, #4c1d95);
+      border: 2.5px solid rgba(56,189,248,0.8); box-shadow: 0 0 80px rgba(37,99,235,0.55);
+    }
+    .core-phone img { width: 100%; height: 100%; object-fit: cover; border-radius: 34px; }
+    .core-visa {
+      position: absolute; left: 540px; top: 900px; transform: translate(-50%,-50%);
+      width: 470px; border-radius: 28px; overflow: hidden; z-index: 8;
+      border: 3px solid rgba(56,189,248,0.85); box-shadow: 0 0 90px rgba(37,99,235,0.6);
+    }
+    .core-visa img { width: 100%; display: block; }
+    .orbit-item { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 6px; transform: translate(-50%,-50%); }
+    .orbit-item img { width: 106px; height: 106px; border-radius: 26px; object-fit: cover; border: 2.5px solid #38bdf8; box-shadow: 0 12px 30px rgba(0,0,0,0.65); }
+    .orbit-svg-box {
+      width: 102px; height: 102px; border-radius: 26px;
+      background: rgba(18,24,52,0.95); border: 2.5px solid #38bdf8;
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 30px rgba(0,0,0,0.65);
+    }
+    .orbit-lbl { padding: 3px 12px; border-radius: 999px; background: rgba(10,14,32,0.92); border: 1px solid rgba(168,85,247,0.55); font-size: 18px; font-weight: 800; white-space: nowrap; }
+
+    /* SCENE 4 & 5: DUAL 3D PHONES */
+    .dual-phones { display: flex; gap: 38px; margin-top: 30px; perspective: 1400px; }
+    .d-phone {
+      width: 410px; height: 830px; border-radius: 44px; padding: 12px;
+      background: linear-gradient(145deg, #334155, #0f172a, #4c1d95);
+      border: 2px solid rgba(56,189,248,0.65); box-shadow: 0 35px 90px rgba(0,0,0,0.85);
+    }
+    .d-phone img { width: 100%; height: 100%; object-fit: cover; border-radius: 34px; }
+
+    /* SCENE 6: 5-DEVICE FAN + CTA */
+    .devices-fan { position: relative; width: 1080px; height: 740px; margin-top: 10px; }
+    .fan-p {
+      position: absolute; width: 320px; height: 640px; border-radius: 38px; padding: 10px;
+      background: #1e293b; border: 2px solid rgba(56,189,248,0.65);
+      box-shadow: 0 30px 80px rgba(0,0,0,0.85); left: 50%; top: 50%;
+    }
+    .fan-p img { width: 100%; height: 100%; object-fit: cover; border-radius: 28px; }
+    .cta-pill {
+      margin-top: 22px; padding: 22px 68px; border-radius: 999px;
+      background: linear-gradient(90deg, #2563eb, #7c3aed, #db2777);
+      font-family: 'Inter', sans-serif; font-size: 42px; font-weight: 800; letter-spacing: 3px; direction: ltr;
+      box-shadow: 0 20px 60px rgba(124,58,237,0.65);
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <div id="camera">
+      <canvas id="bgCanvas" width="1080" height="1920"></canvas>
+      <canvas id="globeCanvas" width="1080" height="1920"></canvas>
+
+      <div class="brand-bar">
+        <div class="brand-left">
+          <img src="assets/official_favicon.svg" alt="YEMNAS">
+          <div class="brand-txt">YEMNAS</div>
+        </div>
+        <div class="pill-tag" id="topTag">ALL SERVICES</div>
+      </div>
+
+      <!-- SCENE 1 (0.0 - 4.5s) -->
+      <div class="scene" id="scene1">
+        <div class="official-hero-logo" id="s1Logo">
+          <img src="assets/official_logo.png" alt="YEMNAS Official">
+          <div class="logo-sweep" id="s1Sweep"></div>
+        </div>
+        <div class="title-xl" id="s1Title" style="margin-top:46px; padding:0 50px;">كل خدماتك الرقمية والمالية<br><span class="accent">في تطبيق واحد!</span></div>
+      </div>
+
+      <!-- SCENE 2 (4.5 - 10.0s) -->
+      <div class="scene" id="scene2">
+        <div class="title-lg" style="position:absolute; top:160px;"><span id="num151">151</span> خدمة <span class="accent">ألعاب وبطائق وبرامج</span></div>
+        <div id="gBack" style="position:absolute;inset:0;z-index:3;"></div>
+        <div class="core-phone"><img src="assets/app_store.png"></div>
+        <div id="gFront" style="position:absolute;inset:0;z-index:15;"></div>
+      </div>
+
+      <!-- SCENE 3 (10.0 - 15.5s) -->
+      <div class="scene" id="scene3">
+        <div class="title-lg" style="position:absolute; top:160px;">فيزا يمناس <span class="accent">تفتح لك العالم</span></div>
+        <div id="vBack" style="position:absolute;inset:0;z-index:3;"></div>
+        <div class="core-visa" id="s3Visa"><img src="assets/visa_card_ui.png"><div class="logo-sweep" id="vSweep"></div></div>
+        <div id="vFront" style="position:absolute;inset:0;z-index:15;"></div>
+      </div>
+
+      <!-- SCENE 4 (15.5 - 21.0s) -->
+      <div class="scene" id="scene4">
+        <div class="title-lg" style="margin-top:-150px;">تداول <span id="num36">36</span> زوجاً <span class="accent">وسوق P2P آمن</span></div>
+        <div class="dual-phones">
+          <div class="d-phone" id="s4P1"><img src="assets/screen_trading.png"></div>
+          <div class="d-phone" id="s4P2"><img src="assets/screen_p2p.png"></div>
+        </div>
+      </div>
+
+      <!-- SCENE 5 (21.0 - 26.5s) -->
+      <div class="scene" id="scene5">
+        <div class="title-lg" style="margin-top:-150px;">سداد 7 شبكات <span class="accent">ويمناس باي 0% عمولة</span></div>
+        <div class="dual-phones">
+          <div class="d-phone" id="s5P1"><img src="mobile_shots/088_sadad_01_top.jpg"></div>
+          <div class="d-phone" id="s5P2"><img src="mobile_shots/090_pay_send_01_top.jpg"></div>
+        </div>
+      </div>
+
+      <!-- SCENE 6 (26.5 - 32.0s) -->
+      <div class="scene" id="scene6">
+        <div class="title-lg" style="margin-top:-80px;">يمناس.. <span class="accent">قوة مالية في جيبك</span></div>
+        <div class="devices-fan" id="s6Fan">
+          <div class="fan-p" style="transform:translate(-50%,-50%) translateX(-340px) rotate(-14deg) scale(0.8);z-index:1;"><img src="assets/screen_trading.png"></div>
+          <div class="fan-p" style="transform:translate(-50%,-50%) translateX(-170px) rotate(-7deg) scale(0.9);z-index:2;"><img src="assets/screen_cards.png"></div>
+          <div class="fan-p" style="transform:translate(-50%,-50%) scale(1.02);z-index:5;border-color:#a855f7;"><img src="assets/app_home.png"></div>
+          <div class="fan-p" style="transform:translate(-50%,-50%) translateX(170px) rotate(7deg) scale(0.9);z-index:2;"><img src="assets/screen_visa.png"></div>
+          <div class="fan-p" style="transform:translate(-50%,-50%) translateX(340px) rotate(14deg) scale(0.8);z-index:1;"><img src="assets/screen_p2p.png"></div>
+        </div>
+        <div class="cta-pill" id="s6Cta">YEMENAS.COM</div>
+      </div>
+
+      <!-- KINETIC HIGHLIGHT PILL CAPTIONS -->
+      <div class="kinetic-stage" id="kineticStage"></div>
+    </div>
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const DURATION = 32.0;
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const invLerp = (a, b, v) => clamp((v - a) / (b - a));
+    const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+    const easeOutBack = (t, s = 1.5) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+
+    // Deterministic Bokeh & Sparkle Particles (Opus bokeh-drift + sparkle-burst)
+    function mulberry32(a) { return function() { let t = a += 0x6D2B79F5; t = Math.imul(t^t>>>15, t|1); t ^= t+Math.imul(t^t>>>7, t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
+    const rand = mulberry32(778899);
+    const bokehs = Array.from({ length: 28 }, () => ({
+      x: rand()*1080, y: rand()*1920, r: 25 + rand()*95,
+      vx: (rand()-0.5)*28, vy: -18 - rand()*40,
+      c: rand() > 0.5 ? 'rgba(56,189,248,0.09)' : 'rgba(168,85,247,0.11)'
+    }));
+
+    const GAMES = [
+      { img: 'assets/game_pubg_global.png', label: 'بوبجي العالمية' },
+      { img: 'assets/game_free_fire.png', label: 'فري فاير' },
+      { img: 'assets/game_genshin_impact.png', label: 'جنشن امباكت' },
+      { img: 'assets/game_clash_of_clans.png', label: 'كلاش اوف كلانز' },
+      { img: 'assets/card_ps_us.png', label: 'بلايستيشن' },
+      { img: 'assets/card_razer.png', label: 'رايزر جولد' },
+      { img: 'assets/card_itunes.png', label: 'ايتونز' },
+      { img: 'assets/card_fortnite.png', label: 'فورتنايت' }
+    ];
+    const gBack = document.getElementById('gBack'), gFront = document.getElementById('gFront');
+    const gNodes = GAMES.map((g, i) => {
+      const phi = Math.acos(1 - 2*(i+0.5)/GAMES.length), theta = Math.PI*(1+Math.sqrt(5))*i;
+      const el = document.createElement('div'); el.className = 'orbit-item';
+      el.innerHTML = `<img src="${g.img}"><div class="orbit-lbl">${g.label}</div>`;
+      gFront.appendChild(el); return { el, phi, theta, i };
+    });
+
+    const VAPPs = [
+      { label: 'ChatGPT', svg: '<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>' },
+      { label: 'Claude', svg: '<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#fb923c" stroke-width="2.4" stroke-linecap="round"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/></svg>' },
+      { label: 'Apple Pay', svg: '<svg width="52" height="52" viewBox="0 0 24 24" fill="#fff"><path d="M16.5 12.6c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.1.8-.6 0-1.6-.7-2.7-.7-1.4 0-2.7.8-3.4 2.1-1.5 2.5-.4 6.3 1 8.3.7 1 1.5 2.1 2.6 2.1 1 0 1.4-.7 2.7-.7 1.2 0 1.6.7 2.7.7 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.2-.8-2.2-3.2zM14.4 6.3c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.5-1.2z"/></svg>' },
+      { label: 'Google Play', svg: '<svg width="52" height="52" viewBox="0 0 24 24"><polygon points="4,2 21,12 4,22" fill="#38bdf8"/><polygon points="4,2 14,12 4,12" fill="#34d399"/><polygon points="4,12 14,12 4,22" fill="#fbbf24"/></svg>' },
+      { label: 'Binance', svg: '<svg width="54" height="54" viewBox="0 0 24 24" fill="#f59e0b"><polygon points="12,3 17,8 14.5,10.5 12,8 9.5,10.5 7,8"/><polygon points="12,21 17,16 14.5,13.5 12,16 9.5,13.5 7,16"/><polygon points="3,12 5.5,9.5 8,12 5.5,14.5"/><polygon points="21,12 18.5,9.5 16,12 18.5,14.5"/></svg>' },
+      { label: 'OKX', svg: '<svg width="48" height="48" viewBox="0 0 24 24" fill="#fff"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/></svg>' },
+      { label: 'Netflix', svg: '<svg width="48" height="48" viewBox="0 0 24 24" fill="#ef4444"><path d="M5 2h4l6 15V2h4v20h-4L9 7v15H5V2z"/></svg>' },
+      { label: 'Meta Ads', svg: '<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.4"><path d="M7 16c-2.5 0-4-2-4-4.5C3 8.5 5 6.5 7.5 6.5c2.8 0 4.5 3 6.5 6 2 3 3.7 4 5.5 4 2 0 3.5-1.5 3.5-4s-1.5-4.5-3.5-4.5c-2.2 0-4 2.5-6 6-2 3.5-3.8 5-6.5 5z"/></svg>' }
+    ];
+    const vBack = document.getElementById('vBack'), vFront = document.getElementById('vFront');
+    const vNodes = VAPPs.map((a, i) => {
+      const phi = Math.acos(1 - 2*(i+0.5)/VAPPs.length), theta = Math.PI*(1+Math.sqrt(5))*i;
+      const el = document.createElement('div'); el.className = 'orbit-item';
+      el.innerHTML = `<div class="orbit-svg-box">${a.svg}</div><div class="orbit-lbl">${a.label}</div>`;
+      vFront.appendChild(el); return { el, phi, theta, i };
+    });
+
+    const CAPTIONS = [
+      { s: 0.0, e: 4.5, words: ['تطبيق', 'واحد', 'يفتح لك', 'كل العالم'], hi: 2 },
+      { s: 4.5, e: 10.0, words: ['151 خدمة', 'ألعاب', 'وبطائق', 'فورية'], hi: 0 },
+      { s: 10.0, e: 15.5, words: ['فيزا بلاتينيوم', 'باسمك', 'لكل التطبيقات'], hi: 0 },
+      { s: 15.5, e: 21.0, words: ['تداول 36 زوجاً', 'وسوق P2P', 'بالكريمي وجوالي'], hi: 1 },
+      { s: 21.0, e: 26.5, words: ['سداد 7 شبكات', 'ويمناس باي', '0% عمولة'], hi: 2 },
+      { s: 26.5, e: 32.0, words: ['ابدأ الآن', 'على', 'YEMENAS.COM'], hi: 2 }
+    ];
+
+    const bgCtx = document.getElementById('bgCanvas').getContext('2d');
+    const globeCtx = document.getElementById('globeCanvas').getContext('2d');
+    const shockwaves = [0.1, 4.5, 10.0, 15.5, 21.0, 26.5];
+
+    function sceneAlpha(t, s, e, f = 0.22) {
+      if (t < s - f || t > e + f) return 0;
+      return Math.min(invLerp(s - f*0.2, s + f, t), 1 - invLerp(e - f, e + f*0.2, t));
+    }
+
+    function updateKineticStage(t) {
+      const seg = CAPTIONS.find(c => t >= c.s && t < c.e) || CAPTIONS[CAPTIONS.length - 1];
+      const prog = invLerp(seg.s, seg.e - 0.35, t);
+      const activeIdx = Math.floor(prog * seg.words.length);
+      document.getElementById('kineticStage').innerHTML = seg.words.map((w, i) => {
+        const isOn = i <= activeIdx;
+        const isHi = isOn && i === seg.hi;
+        const scale = (i === activeIdx) ? 'transform: scale(1.12);' : '';
+        const cls = isHi ? 'k-word hi' : (isOn ? 'k-word on' : 'k-word');
+        return `<span class="${cls}" style="${scale}">${w}</span>`;
+      }).join('');
+    }
+
+    function renderOrbit(nodes, backEl, frontEl, local, rotSpeed) {
+      const rotY = local * rotSpeed, tiltX = 0.28;
+      globeCtx.save(); globeCtx.translate(540, 900); globeCtx.rotate(-0.2);
+      for (const lat of [-0.55, -0.2, 0.15, 0.5]) {
+        const rx = Math.cos(lat)*430;
+        globeCtx.strokeStyle = 'rgba(56,189,248,0.22)'; globeCtx.lineWidth = 2;
+        globeCtx.beginPath(); globeCtx.ellipse(0, Math.sin(lat)*430, rx, rx*0.32, 0, 0, Math.PI*2); globeCtx.stroke();
+      }
+      globeCtx.restore();
+      nodes.forEach(({ el, phi, theta, i }) => {
+        const pop = easeOutBack(invLerp(0.15 + i*0.08, 0.65 + i*0.08, local));
+        const R = 420 * pop;
+        const x0 = R*Math.sin(phi)*Math.cos(theta+rotY), y0 = R*Math.cos(phi), z0 = R*Math.sin(phi)*Math.sin(theta+rotY);
+        const y = y0*Math.cos(tiltX) - z0*Math.sin(tiltX), z = y0*Math.sin(tiltX) + z0*Math.cos(tiltX);
+        const depth = (z + 420)/840;
+        if (z < 0 && el.parentElement !== backEl) backEl.appendChild(el);
+        if (z >= 0 && el.parentElement !== frontEl) frontEl.appendChild(el);
+        el.style.left = `${540 + x0}px`; el.style.top = `${900 + y}px`;
+        el.style.transform = `translate(-50%,-50%) scale(${lerp(0.54, 1.2, depth)})`;
+        el.style.opacity = lerp(0.28, 1.0, depth) * clamp(pop);
+        el.style.zIndex = Math.round(z + 500);
+      });
+    }
+
+    window.setTime = function(t) {
+      t = clamp(t, 0, DURATION);
+
+      // Moving Aurora Mesh + Bokeh Drift Backdrop
+      bgCtx.clearRect(0, 0, 1080, 1920);
+      const ax = 540 + Math.sin(t*0.7)*220, ay = 520 + Math.cos(t*0.5)*200;
+      const g = bgCtx.createRadialGradient(ax, ay, 40, ax, ay, 950);
+      g.addColorStop(0, 'rgba(124,58,237,0.34)'); g.addColorStop(0.5, 'rgba(37,99,235,0.18)'); g.addColorStop(1, 'rgba(5,8,22,0)');
+      bgCtx.fillStyle = g; bgCtx.fillRect(0, 0, 1080, 1920);
+      for (const b of bokehs) {
+        const bx = ((b.x + b.vx*t)%1080+1080)%1080, by = ((b.y + b.vy*t)%1920+1920)%1920;
+        bgCtx.fillStyle = b.c; bgCtx.beginPath(); bgCtx.arc(bx, by, b.r, 0, Math.PI*2); bgCtx.fill();
+      }
+
+      globeCtx.clearRect(0, 0, 1080, 1920);
+      // Beat-Punch-Zoom on every scene transition
+      let camScale = 1.0;
+      for (const sw of shockwaves) {
+        const dt = t - sw;
+        if (dt >= 0 && dt < 0.5) camScale = Math.max(camScale, 1 + 0.04*Math.sin((dt/0.5)*Math.PI));
+        if (dt >= 0 && dt < 0.85) {
+          const p = dt / 0.85;
+          bgCtx.save(); bgCtx.globalAlpha = (1-p)*0.6; bgCtx.strokeStyle = '#38bdf8';
+          bgCtx.lineWidth = 9*(1-p); bgCtx.beginPath(); bgCtx.arc(540, 960, easeOutCubic(p)*1050, 0, Math.PI*2); bgCtx.stroke(); bgCtx.restore();
+        }
+      }
+      document.getElementById('camera').style.transform = `scale(${camScale})`;
+      updateKineticStage(t);
+
+      // SCENE 1 (0 - 4.5s)
+      const s1 = document.getElementById('scene1'), a1 = sceneAlpha(t, 0.0, 4.5, 0.22);
+      s1.style.opacity = a1;
+      if (a1 > 0) {
+        document.getElementById('topTag').textContent = 'YEMNAS SUPER-APP';
+        const p = easeOutBack(invLerp(0.1, 0.8, t));
+        document.getElementById('s1Logo').style.transform = `scale(${0.65 + 0.35*p})`;
+        const swP = invLerp(1.2, 2.2, t);
+        document.getElementById('s1Sweep').style.left = `${lerp(-150, 450, swP)}px`;
+        document.getElementById('s1Sweep').style.opacity = swP > 0 && swP < 1 ? 0.9 : 0;
+        document.getElementById('s1Title').style.transform = `translateY(${(1-easeOutCubic(invLerp(0.4,1.1,t)))*40}px)`;
+      }
+
+      // SCENE 2 (4.5 - 10.0s)
+      const s2 = document.getElementById('scene2'), a2 = sceneAlpha(t, 4.5, 10.0, 0.22);
+      s2.style.opacity = a2;
+      if (a2 > 0) {
+        document.getElementById('topTag').textContent = '151+ SERVICES';
+        document.getElementById('num151').textContent = Math.round(lerp(80, 151, easeOutCubic(invLerp(4.6, 5.5, t))));
+        renderOrbit(gNodes, gBack, gFront, t - 4.5, 0.8);
+      }
+
+      // SCENE 3 (10.0 - 15.5s)
+      const s3 = document.getElementById('scene3'), a3 = sceneAlpha(t, 10.0, 15.5, 0.22);
+      s3.style.opacity = a3;
+      if (a3 > 0) {
+        document.getElementById('topTag').textContent = 'VISA PLATINUM';
+        const swP = ((t - 10.5) % 2.2) / 1.2;
+        document.getElementById('vSweep').style.left = `${lerp(-150, 560, clamp(swP))}px`;
+        document.getElementById('vSweep').style.opacity = swP > 0 && swP < 1 ? 0.8 : 0;
+        renderOrbit(vNodes, vBack, vFront, t - 10.0, 0.78);
+      }
+
+      // SCENE 4 (15.5 - 21.0s)
+      const s4 = document.getElementById('scene4'), a4 = sceneAlpha(t, 15.5, 21.0, 0.22);
+      s4.style.opacity = a4;
+      if (a4 > 0) {
+        document.getElementById('topTag').textContent = 'TRADING & P2P';
+        document.getElementById('num36').textContent = Math.round(lerp(12, 36, easeOutCubic(invLerp(15.6, 16.5, t))));
+        const p1 = easeOutBack(invLerp(15.6, 16.3, t)), p2 = easeOutBack(invLerp(15.9, 16.6, t));
+        document.getElementById('s4P1').style.transform = `translateY(${(1-p1)*120}px) rotateY(12deg)`;
+        document.getElementById('s4P2').style.transform = `translateY(${(1-p2)*120}px) rotateY(-12deg)`;
+      }
+
+      // SCENE 5 (21.0 - 26.5s)
+      const s5 = document.getElementById('scene5'), a5 = sceneAlpha(t, 21.0, 26.5, 0.22);
+      s5.style.opacity = a5;
+      if (a5 > 0) {
+        document.getElementById('topTag').textContent = 'SADAD & PAY 0%';
+        const p1 = easeOutBack(invLerp(21.1, 21.8, t)), p2 = easeOutBack(invLerp(21.4, 22.1, t));
+        document.getElementById('s5P1').style.transform = `translateY(${(1-p1)*120}px) rotateY(12deg)`;
+        document.getElementById('s5P2').style.transform = `translateY(${(1-p2)*120}px) rotateY(-12deg)`;
+      }
+
+      // SCENE 6 (26.5 - 32.0s)
+      const s6 = document.getElementById('scene6'), a6 = sceneAlpha(t, 26.5, 32.2, 0.22);
+      s6.style.opacity = a6;
+      if (a6 > 0) {
+        document.getElementById('topTag').textContent = 'YEMENAS.COM';
+        const p = easeOutBack(invLerp(26.6, 27.4, t));
+        document.getElementById('s6Fan').style.transform = `scale(${0.75 + 0.25*p})`;
+        document.getElementById('s6Cta').style.transform = `scale(${1 + 0.03*Math.sin(t*5)})`;
+      }
+    };
+  </script>
+</body>
+</html>

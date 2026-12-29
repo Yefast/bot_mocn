@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YEMNAS | يمناس - موشن جرافيك شحن الألعاب</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #040610;
+      overflow: hidden;
+      font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff;
+      user-select: none;
+    }
+
+    /* Viewport wrapper for interactive preview vs 1:1 render */
+    #viewport {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      transform-origin: center center;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #1d154a 0%, #0d122b 55%, #060814 100%);
+      box-shadow: 0 0 120px rgba(124, 58, 237, 0.35);
+    }
+
+    canvas#bgCanvas {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+      z-index: 1;
+    }
+
+    /* Subtle CRT / Cyber vignette */
+    .vignette {
+      position: absolute; inset: 0; z-index: 50; pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 55%, rgba(4, 6, 16, 0.72) 100%);
+    }
+
+    /* Top persistent subtle watermark / brand bar */
+    .hud-top {
+      position: absolute; top: 54px; left: 60px; right: 60px;
+      display: flex; justify-content: space-between; align-items: center;
+      z-index: 40; direction: ltr;
+      opacity: 0;
+    }
+    .hud-pill {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 24px; border-radius: 999px;
+      background: rgba(15, 23, 52, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      backdrop-filter: blur(12px);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 24px; font-weight: 700; letter-spacing: 2px;
+      color: #e0f2fe;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+    }
+    .hud-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 14px #10b981;
+    }
+
+    /* Scene containers */
+    .scene {
+      position: absolute; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none;
+      perspective: 1400px;
+    }
+
+    /* YEMNAS SVG Emblem */
+    .y-logo-box {
+      width: 260px; height: 260px;
+      border-radius: 58px;
+      background: linear-gradient(145deg, #ffffff 0%, #e2e8f0 100%);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow:
+        0 0 60px rgba(56, 189, 248, 0.55),
+        0 0 120px rgba(124, 58, 237, 0.55),
+        inset 0 -8px 20px rgba(30, 58, 138, 0.25);
+      position: relative;
+    }
+    .y-logo-ring {
+      position: absolute; inset: -28px;
+      border-radius: 76px;
+      border: 4px solid transparent;
+      background: linear-gradient(135deg, #38bdf8, #a855f7, #38bdf8) border-box;
+      -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0.9;
+    }
+
+    /* Typography */
+    .title-xl {
+      font-size: 98px; font-weight: 900; line-height: 1.15;
+      text-align: center;
+      text-shadow: 0 10px 40px rgba(0, 0, 0, 0.65);
+    }
+    .title-lg {
+      font-size: 76px; font-weight: 900; line-height: 1.2;
+      text-align: center;
+      text-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+    }
+    .grad-text {
+      background: linear-gradient(90deg, #38bdf8 0%, #e879f9 50%, #38bdf8 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .gold-text {
+      background: linear-gradient(90deg, #fde047 0%, #f59e0b 50%, #fde047 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .sub-pill {
+      margin-top: 28px;
+      padding: 16px 42px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(37, 99, 235, 0.35), rgba(124, 58, 237, 0.45));
+      border: 2px solid rgba(168, 85, 247, 0.55);
+      font-size: 36px; font-weight: 700;
+      box-shadow: 0 0 40px rgba(124, 58, 237, 0.4);
+      backdrop-filter: blur(10px);
+    }
+
+    /* Scene 2: Warrior + Game Cards */
+    .warrior-wrap {
+      position: absolute; bottom: 0; left: 50%;
+      transform: translateX(-50%);
+      width: 980px; height: 1120px;
+      display: flex; align-items: flex-end; justify-content: center;
+      z-index: 2;
+      -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,0) 0%, rgba(0,0,0,0.95) 22%, rgba(0,0,0,1) 70%, rgba(0,0,0,0) 100%);
+      mask-image: linear-gradient(to top, rgba(0,0,0,0) 0%, rgba(0,0,0,0.95) 22%, rgba(0,0,0,1) 70%, rgba(0,0,0,0) 100%);
+    }
+    .warrior-img {
+      width: 940px; height: 940px; object-fit: cover;
+      border-radius: 40px;
+      filter: drop-shadow(0 0 60px rgba(56, 189, 248, 0.45));
+      opacity: 0.88;
+    }
+    .game-grid {
+      position: relative; z-index: 5;
+      display: grid; grid-template-columns: repeat(3, 270px);
+      gap: 32px;
+      margin-top: 60px;
+    }
+    .game-card {
+      width: 270px; height: 270px;
+      border-radius: 36px;
+      overflow: hidden;
+      background: #141a35;
+      border: 3px solid rgba(56, 189, 248, 0.75);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 35px rgba(56, 189, 248, 0.35);
+      position: relative;
+    }
+    .game-card img {
+      width: 100%; height: 100%; object-fit: cover;
+    }
+
+    /* Scene 3: 3D Phone Mockup */
+    .phone-stage {
+      position: relative; width: 540px; height: 1080px;
+      transform-style: preserve-3d;
+    }
+    .phone-frame {
+      width: 100%; height: 100%;
+      border-radius: 64px;
+      padding: 18px;
+      background: linear-gradient(145deg, #334155, #0f172a 45%, #4c1d95 100%);
+      box-shadow:
+        0 40px 100px rgba(0, 0, 0, 0.8),
+        0 0 80px rgba(56, 189, 248, 0.35),
+        inset 0 0 0 3px rgba(255, 255, 255, 0.18);
+      position: relative;
+    }
+    .phone-screen {
+      width: 100%; height: 100%;
+      border-radius: 48px;
+      overflow: hidden;
+      position: relative;
+      background: #10142a;
+    }
+    .phone-screen img {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%; object-fit: cover;
+    }
+    .scan-line {
+      position: absolute; left: 0; right: 0; height: 6px;
+      background: linear-gradient(90deg, transparent, #38bdf8, #e879f9, transparent);
+      box-shadow: 0 0 28px 8px rgba(56, 189, 248, 0.65);
+      z-index: 10;
+    }
+    .tap-ripple {
+      position: absolute; width: 90px; height: 90px;
+      border-radius: 50%;
+      border: 4px solid #38bdf8;
+      background: rgba(56, 189, 248, 0.25);
+      box-shadow: 0 0 30px #38bdf8;
+      z-index: 12;
+      pointer-events: none;
+    }
+    .callout-badge {
+      position: absolute;
+      padding: 20px 34px;
+      border-radius: 26px;
+      background: rgba(15, 23, 52, 0.88);
+      border: 2px solid rgba(56, 189, 248, 0.65);
+      backdrop-filter: blur(14px);
+      font-size: 34px; font-weight: 800;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(56, 189, 248, 0.3);
+      white-space: nowrap;
+      z-index: 20;
+    }
+
+    /* Scene 4: Instant Checkout Dopamine Card */
+    .success-card {
+      width: 880px;
+      padding: 64px 52px;
+      border-radius: 48px;
+      background: linear-gradient(160deg, rgba(23, 31, 68, 0.94) 0%, rgba(15, 20, 44, 0.97) 100%);
+      border: 3px solid rgba(16, 185, 129, 0.75);
+      box-shadow:
+        0 30px 100px rgba(0, 0, 0, 0.75),
+        0 0 90px rgba(16, 185, 129, 0.35);
+      display: flex; flex-direction: column; align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .uc-amount {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 108px; font-weight: 900;
+      direction: ltr;
+      margin: 18px 0;
+      text-shadow: 0 0 40px rgba(251, 191, 36, 0.5);
+    }
+    .speed-badge {
+      margin-top: 24px;
+      padding: 18px 46px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #059669, #10b981);
+      font-size: 40px; font-weight: 900;
+      box-shadow: 0 0 45px rgba(16, 185, 129, 0.6);
+    }
+
+    /* Scene 5: Payment Grid */
+    .pay-grid {
+      display: grid; grid-template-columns: repeat(2, 410px);
+      gap: 32px; margin-top: 64px;
+    }
+    .pay-card {
+      padding: 42px 32px;
+      border-radius: 36px;
+      background: linear-gradient(145deg, rgba(30, 41, 82, 0.85), rgba(15, 23, 42, 0.92));
+      border: 2px solid rgba(168, 85, 247, 0.5);
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(124, 58, 237, 0.25);
+    }
+    .pay-code {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 52px; font-weight: 900;
+      color: #38bdf8;
+    }
+    .pay-label { font-size: 34px; font-weight: 700; color: #e2e8f0; }
+
+    /* Scene 6: CTA Finale */
+    .cta-btn {
+      margin-top: 56px;
+      padding: 34px 86px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 58px; font-weight: 900; letter-spacing: 3px;
+      direction: ltr;
+      box-shadow:
+        0 20px 60px rgba(124, 58, 237, 0.65),
+        0 0 80px rgba(56, 189, 248, 0.45),
+        inset 0 2px 10px rgba(255, 255, 255, 0.4);
+      position: relative; overflow: hidden;
+    }
+    .cta-sheen {
+      position: absolute; top: 0; bottom: 0; width: 120px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+      transform: skewX(-25deg);
+    }
+
+    /* Interactive Player Controls (hidden in ?render=1 mode) */
+    #controls {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 100;
+      display: flex; align-items: center; gap: 14px;
+      padding: 10px 20px; border-radius: 999px;
+      background: rgba(10, 14, 30, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      backdrop-filter: blur(10px);
+      direction: ltr;
+    }
+    #controls button {
+      background: linear-gradient(90deg, #2563eb, #7c3aed);
+      color: #fff; border: none; border-radius: 999px;
+      padding: 8px 18px; font-family: 'Cairo', sans-serif;
+      font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    #controls input[type="range"] { width: 220px; accent-color: #38bdf8; }
+    #timeLabel { font-family: 'Orbitron', sans-serif; font-size: 13px; color: #94a3b8; min-width: 78px; }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <canvas id="bgCanvas" width="1080" height="1920"></canvas>
+
+    <!-- Persistent Top HUD -->
+    <div class="hud-top" id="hudTop">
+      <div class="hud-pill"><span class="hud-dot"></span> YEMENAS.COM</div>
+      <div class="hud-pill">⚡ 24/7 INSTANT</div>
+    </div>
+
+    <!-- SCENE 1: HOOK & LOGO SLAM (0.0 - 2.5s) -->
+    <div class="scene" id="scene1">
+      <div class="y-logo-box" id="s1Logo">
+        <div class="y-logo-ring" id="s1Ring"></div>
+        <svg width="150" height="150" viewBox="0 0 100 100" fill="none">
+          <path d="M18 16H38L50 42L62 16H82L59 58V86H41V58L18 16Z" fill="#171b4d"/>
+        </svg>
+      </div>
+      <div style="margin-top: 56px;">
+        <div class="title-xl" id="s1Title1">مستعد للسيطرة؟</div>
+        <div class="title-xl grad-text" id="s1Title2">اشحن ألعابك بثوانٍ!</div>
+      </div>
+      <div class="sub-pill" id="s1Pill">منصة يمناس — السرعة والأمان</div>
+    </div>
+
+    <!-- SCENE 2: GAMING UNIVERSE (2.5 - 5.8s) -->
+    <div class="scene" id="scene2">
+      <div class="warrior-wrap" id="s2Warrior">
+        <img class="warrior-img" src="assets/warrior.png" alt="Yemenas Warrior" />
+      </div>
+      <div style="position: relative; z-index: 6; margin-top: -280px; display: flex; flex-direction: column; align-items: center;">
+        <div class="title-lg" id="s2Title">أشهر الألعاب <span class="grad-text">العالمية</span></div>
+        <div class="game-grid" id="s2Grid">
+          <div class="game-card"><img src="assets/game_pubg_global.png" alt="PUBG"></div>
+          <div class="game-card"><img src="assets/game_free_fire.png" alt="Free Fire"></div>
+          <div class="game-card"><img src="assets/game_clash_of_clans.png" alt="Clash of Clans"></div>
+          <div class="game-card"><img src="assets/game_genshin_impact.png" alt="Genshin"></div>
+          <div class="game-card"><img src="assets/game_brawl_stars.png" alt="Brawl Stars"></div>
+          <div class="game-card"><img src="assets/game_8ball_pool.png" alt="8 Ball Pool"></div>
+        </div>
+        <div class="sub-pill" id="s2Pill" style="margin-top: 44px;">شدات • جواهر • بطاقات • اشتراكات</div>
+      </div>
+    </div>
+
+    <!-- SCENE 3: 3D APP SHOWCASE (5.8 - 9.8s) -->
+    <div class="scene" id="scene3">
+      <div class="title-lg" id="s3Title" style="margin-bottom: 50px;">تجربة شحن <span class="grad-text">ذكية وفورية</span></div>
+      <div class="phone-stage" id="s3Phone">
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <img src="assets/app_home.png" id="phoneHome" alt="Yemenas Home" />
+            <img src="assets/app_store.png" id="phoneStore" alt="Yemenas Store" style="opacity: 0;" />
+            <div class="scan-line" id="scanLine"></div>
+            <div class="tap-ripple" id="tapRipple" style="top: 33%; right: 16%; opacity: 0;"></div>
+          </div>
+        </div>
+        <div class="callout-badge" id="badge1" style="top: 140px; right: -190px;">⚡ توصيل فوري</div>
+        <div class="callout-badge" id="badge2" style="top: 470px; left: -210px; border-color: #a855f7;">💎 أسعار منافسة</div>
+        <div class="callout-badge" id="badge3" style="bottom: 160px; right: -175px; border-color: #10b981;">🛡️ آمن 100%</div>
+      </div>
+    </div>
+
+    <!-- SCENE 4: INSTANT TOP-UP DOPAMINE (9.8 - 13.0s) -->
+    <div class="scene" id="scene4">
+      <div class="success-card" id="s4Card">
+        <img src="assets/game_pubg_global.png" style="width: 190px; height: 190px; border-radius: 38px; border: 4px solid #38bdf8; box-shadow: 0 0 40px rgba(56,189,248,0.5);" />
+        <div style="font-size: 40px; font-weight: 700; color: #94a3b8; margin-top: 26px;">بوبجي العالمية — شحن مباشر</div>
+        <div class="uc-amount gold-text" id="s4Counter">+0 UC</div>
+        <div class="speed-badge" id="s4Badge">✓ تم الشحن في 0.3 ثانية!</div>
+      </div>
+    </div>
+
+    <!-- SCENE 5: PAYMENT & CURRENCIES (13.0 - 15.5s) -->
+    <div class="scene" id="scene5">
+      <div class="title-lg" id="s5Title">كل طرق الدفع <span class="grad-text">في مكان واحد</span></div>
+      <div class="pay-grid" id="s5Grid">
+        <div class="pay-card"><div class="pay-code">USD</div><div class="pay-label">محفظة دولار</div></div>
+        <div class="pay-card"><div class="pay-code">USDT</div><div class="pay-label">عملات رقمية</div></div>
+        <div class="pay-card"><div class="pay-code">SAR</div><div class="pay-label">ريال سعودي</div></div>
+        <div class="pay-card"><div class="pay-code">P2P</div><div class="pay-label">فيزا & تحويل مباشر</div></div>
+      </div>
+      <div class="sub-pill" id="s5Pill" style="margin-top: 54px;">تغذية فورية • بدون تعقيد • دعم 24/7</div>
+    </div>
+
+    <!-- SCENE 6: CTA FINALE (15.5 - 18.0s) -->
+    <div class="scene" id="scene6">
+      <div class="y-logo-box" id="s6Logo" style="width: 220px; height: 220px;">
+        <div class="y-logo-ring"></div>
+        <svg width="130" height="130" viewBox="0 0 100 100" fill="none">
+          <path d="M18 16H38L50 42L62 16H82L59 58V86H41V58L18 16Z" fill="#171b4d"/>
+        </svg>
+      </div>
+      <div class="title-xl" id="s6Title" style="margin-top: 48px;">يمناس معك <span class="grad-text">في كل جيم!</span></div>
+      <div style="font-size: 40px; color: #cbd5e1; margin-top: 16px; font-weight: 700;" id="s6Sub">اشحن الآن بأسرع وقت وأفضل سعر</div>
+      <div class="cta-btn" id="s6Cta">
+        YEMENAS.COM
+        <div class="cta-sheen" id="s6Sheen"></div>
+      </div>
+    </div>
+
+    <div class="vignette"></div>
+  </div>
+
+  <!-- Interactive Controls -->
+  <div id="controls">
+    <button id="playBtn">▶ تشغيل</button>
+    <input type="range" id="scrubber" min="0" max="18" step="0.01" value="0" />
+    <span id="timeLabel">0.00 / 18.0s</span>
+  </div>
+
+  <script>
+    const DURATION = 18.0;
+    const isRenderMode = new URLSearchParams(window.location.search).get('render') === '1';
+    if (isRenderMode) {
+      document.getElementById('controls').style.display = 'none';
+    }
+
+    // Fit 1080x1920 viewport cleanly into browser window
+    function fitViewport() {
+      const vp = document.getElementById('viewport');
+      if (isRenderMode) {
+        vp.style.transform = 'none';
+        return;
+      }
+      const scale = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
+      vp.style.transform = `scale(${scale})`;
+    }
+    window.addEventListener('resize', fitViewport);
+    fitViewport();
+
+    // Math & Easing Helpers
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const invLerp = (a, b, v) => clamp((v - a) / (b - a));
+    const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+    const easeOutBack = t => {
+      const c1 = 1.70158, c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    };
+    const easeInOutCubic = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+    // Deterministic PRNG for particles so frame-by-frame rendering is 100% consistent
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+    const rand = mulberry32(20261227);
+    const particles = Array.from({ length: 130 }, () => ({
+      x: rand() * 1080,
+      y: rand() * 1920,
+      vx: (rand() - 0.5) * 40,
+      vy: -60 - rand() * 140,
+      size: 2 + rand() * 5,
+      color: rand() > 0.45 ? '#38bdf8' : (rand() > 0.5 ? '#a855f7' : '#fde047'),
+      alpha: 0.25 + rand() * 0.75,
+      phase: rand() * Math.PI * 2
+    }));
+
+    const shockwaves = [0.05, 2.5, 5.8, 9.8, 13.0, 15.5];
+    const canvas = document.getElementById('bgCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function drawBackground(t) {
+      ctx.clearRect(0, 0, 1080, 1920);
+
+      // Animated radial aura
+      const auraX = 540 + Math.sin(t * 0.8) * 160;
+      const auraY = 650 + Math.cos(t * 0.6) * 180;
+      const grad = ctx.createRadialGradient(auraX, auraY, 40, auraX, auraY, 850);
+      grad.addColorStop(0, 'rgba(124, 58, 237, 0.34)');
+      grad.addColorStop(0.5, 'rgba(37, 99, 235, 0.16)');
+      grad.addColorStop(1, 'rgba(6, 8, 20, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1080, 1920);
+
+      // Perspective 3D cyber grid at bottom
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.lineWidth = 2;
+      const horizonY = 1220;
+      for (let i = -10; i <= 10; i++) {
+        ctx.beginPath();
+        ctx.moveTo(540 + i * 38, horizonY);
+        ctx.lineTo(540 + i * 210, 1920);
+        ctx.stroke();
+      }
+      const gridSpeed = (t * 1.8) % 1;
+      for (let j = 0; j < 12; j++) {
+        const p = (j + gridSpeed) / 12;
+        const y = horizonY + Math.pow(p, 2.2) * (1920 - horizonY);
+        ctx.globalAlpha = p * 0.35;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(1080, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Deterministic particles
+      for (const p of particles) {
+        const px = ((p.x + p.vx * t) % 1080 + 1080) % 1080;
+        const py = ((p.y + p.vy * t) % 1920 + 1920) % 1920;
+        const pulse = 0.6 + 0.4 * Math.sin(t * 4 + p.phase);
+        ctx.save();
+        ctx.globalAlpha = p.alpha * pulse;
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(px, py, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Scene transition shockwave rings
+      for (const sw of shockwaves) {
+        const dt = t - sw;
+        if (dt >= 0 && dt < 0.9) {
+          const p = dt / 0.9;
+          const r = easeOutCubic(p) * 1100;
+          ctx.save();
+          ctx.globalAlpha = (1 - p) * 0.65;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 10 * (1 - p);
+          ctx.beginPath();
+          ctx.arc(540, 960, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    function sceneAlpha(t, start, end, fade = 0.25) {
+      if (t < start - fade || t > end + fade) return 0;
+      const fin = invLerp(start - fade * 0.3, start + fade, t);
+      const fout = 1 - invLerp(end - fade, end + fade * 0.3, t);
+      return Math.min(fin, fout);
+    }
+
+    // Master deterministic render function
+    window.setTime = function(t) {
+      t = clamp(t, 0, DURATION);
+      drawBackground(t);
+
+      // HUD Top
+      const hud = document.getElementById('hudTop');
+      hud.style.opacity = invLerp(0.4, 0.9, t);
+
+      // SCENE 1 (0.0 - 2.5s)
+      const s1 = document.getElementById('scene1');
+      const a1 = sceneAlpha(t, 0.0, 2.5, 0.25);
+      s1.style.opacity = a1;
+      if (a1 > 0) {
+        const pLogo = easeOutBack(invLerp(0.05, 0.75, t));
+        document.getElementById('s1Logo').style.transform = `scale(${pLogo}) rotate(${(1 - pLogo) * -12}deg)`;
+        document.getElementById('s1Ring').style.transform = `rotate(${t * 90}deg)`;
+
+        const pT1 = easeOutCubic(invLerp(0.35, 0.9, t));
+        const elT1 = document.getElementById('s1Title1');
+        elT1.style.opacity = pT1;
+        elT1.style.transform = `translateY(${(1 - pT1) * 50}px)`;
+
+        const pT2 = easeOutCubic(invLerp(0.6, 1.15, t));
+        const elT2 = document.getElementById('s1Title2');
+        elT2.style.opacity = pT2;
+        elT2.style.transform = `translateY(${(1 - pT2) * 50}px) scale(${0.92 + 0.08 * pT2})`;
+
+        const pPill = easeOutBack(invLerp(0.95, 1.45, t));
+        const elPill = document.getElementById('s1Pill');
+        elPill.style.opacity = clamp(pPill);
+        elPill.style.transform = `scale(${0.7 + 0.3 * pPill})`;
+      }
+
+      // SCENE 2 (2.5 - 5.8s)
+      const s2 = document.getElementById('scene2');
+      const a2 = sceneAlpha(t, 2.5, 5.8, 0.25);
+      s2.style.opacity = a2;
+      if (a2 > 0) {
+        const pWar = easeOutCubic(invLerp(2.5, 3.3, t));
+        document.getElementById('s2Warrior').style.transform = `translateX(-50%) translateY(${(1 - pWar) * 140}px) scale(${1 + (t - 2.5) * 0.025})`;
+        document.getElementById('s2Title').style.transform = `translateY(${(1 - pWar) * -40}px)`;
+
+        const cards = document.querySelectorAll('#s2Grid .game-card');
+        cards.forEach((card, idx) => {
+          const delay = 2.65 + idx * 0.14;
+          const p = easeOutBack(invLerp(delay, delay + 0.45, t));
+          const floatY = Math.sin(t * 3.5 + idx) * 8;
+          card.style.opacity = clamp(p);
+          card.style.transform = `translateY(${(1 - p) * 80 + floatY}px) scale(${0.5 + 0.5 * p})`;
+        });
+        const pPill2 = easeOutCubic(invLerp(3.6, 4.1, t));
+        document.getElementById('s2Pill').style.opacity = pPill2;
+      }
+
+      // SCENE 3 (5.8 - 9.8s)
+      const s3 = document.getElementById('scene3');
+      const a3 = sceneAlpha(t, 5.8, 9.8, 0.28);
+      s3.style.opacity = a3;
+      if (a3 > 0) {
+        const pIn = easeOutCubic(invLerp(5.8, 6.6, t));
+        const rotY = lerp(-24, 10, invLerp(5.8, 9.8, t));
+        const rotX = Math.sin((t - 5.8) * 1.4) * 6;
+        document.getElementById('s3Phone').style.transform = `translateY(${(1 - pIn) * 160}px) rotateY(${rotY}deg) rotateX(${rotX}deg)`;
+
+        // Crossfade Home -> Store at 7.5s
+        const pStore = easeInOutCubic(invLerp(7.4, 8.0, t));
+        document.getElementById('phoneStore').style.opacity = pStore;
+        document.getElementById('phoneHome').style.opacity = 1 - pStore;
+
+        // Scanline sweep
+        const scanY = ((t - 5.8) * 420) % 1050;
+        document.getElementById('scanLine').style.top = `${scanY}px`;
+
+        // Tap ripple at 7.2s
+        const tapP = invLerp(7.1, 7.6, t);
+        const ripple = document.getElementById('tapRipple');
+        ripple.style.opacity = tapP > 0 && tapP < 1 ? (1 - tapP) : 0;
+        ripple.style.transform = `scale(${0.4 + tapP * 1.6})`;
+
+        // Badges pop-in
+        [
+          { id: 'badge1', start: 6.4 },
+          { id: 'badge2', start: 7.0 },
+          { id: 'badge3', start: 7.6 }
+        ].forEach((b, i) => {
+          const bp = easeOutBack(invLerp(b.start, b.start + 0.45, t));
+          const el = document.getElementById(b.id);
+          el.style.opacity = clamp(bp);
+          el.style.transform = `scale(${0.5 + 0.5 * bp}) translateY(${Math.sin(t * 3 + i) * 8}px)`;
+        });
+      }
+
+      // SCENE 4 (9.8 - 13.0s)
+      const s4 = document.getElementById('scene4');
+      const a4 = sceneAlpha(t, 9.8, 13.0, 0.25);
+      s4.style.opacity = a4;
+      if (a4 > 0) {
+        const pCard = easeOutBack(invLerp(9.8, 10.45, t));
+        document.getElementById('s4Card').style.transform = `scale(${0.65 + 0.35 * pCard})`;
+
+        const ucVal = Math.round(easeOutCubic(invLerp(10.1, 11.4, t)) * 8100);
+        document.getElementById('s4Counter').textContent = `+${ucVal.toLocaleString('en-US')} UC`;
+
+        const pBadge = easeOutBack(invLerp(11.1, 11.6, t));
+        const badge = document.getElementById('s4Badge');
+        badge.style.opacity = clamp(pBadge);
+        badge.style.transform = `scale(${0.6 + 0.4 * pBadge})`;
+      }
+
+      // SCENE 5 (13.0 - 15.5s)
+      const s5 = document.getElementById('scene5');
+      const a5 = sceneAlpha(t, 13.0, 15.5, 0.22);
+      s5.style.opacity = a5;
+      if (a5 > 0) {
+        const cards = document.querySelectorAll('#s5Grid .pay-card');
+        cards.forEach((c, idx) => {
+          const p = easeOutBack(invLerp(13.15 + idx * 0.12, 13.6 + idx * 0.12, t));
+          c.style.opacity = clamp(p);
+          c.style.transform = `translateY(${(1 - p) * 60}px) scale(${0.7 + 0.3 * p})`;
+        });
+        document.getElementById('s5Pill').style.opacity = easeOutCubic(invLerp(13.8, 14.3, t));
+      }
+
+      // SCENE 6 (15.5 - 18.0s)
+      const s6 = document.getElementById('scene6');
+      const a6 = sceneAlpha(t, 15.5, 18.2, 0.25);
+      s6.style.opacity = a6;
+      if (a6 > 0) {
+        const pLogo = easeOutBack(invLerp(15.55, 16.1, t));
+        document.getElementById('s6Logo').style.transform = `scale(${pLogo})`;
+
+        const pT = easeOutCubic(invLerp(15.8, 16.35, t));
+        document.getElementById('s6Title').style.opacity = pT;
+        document.getElementById('s6Title').style.transform = `translateY(${(1 - pT) * 40}px)`;
+        document.getElementById('s6Sub').style.opacity = easeOutCubic(invLerp(16.0, 16.5, t));
+
+        const pCta = easeOutBack(invLerp(16.2, 16.75, t));
+        const pulse = 1 + 0.03 * Math.sin((t - 16.5) * 6);
+        document.getElementById('s6Cta').style.transform = `scale(${pCta * (t > 16.75 ? pulse : 1)})`;
+
+        const sheenP = ((t - 16.4) % 1.4) / 1.4;
+        document.getElementById('s6Sheen').style.left = `${lerp(-200, 900, sheenP)}px`;
+      }
+    };
+
+    // Interactive Playback Loop
+    let playing = false;
+    let currentTime = 0;
+    let lastTs = null;
+    const scrubber = document.getElementById('scrubber');
+    const timeLabel = document.getElementById('timeLabel');
+    const playBtn = document.getElementById('playBtn');
+
+    function updateUI() {
+      scrubber.value = currentTime.toFixed(2);
+      timeLabel.textContent = `${currentTime.toFixed(2)} / ${DURATION.toFixed(1)}s`;
+    }
+
+    function loop(ts) {
+      if (!playing) return;
+      if (lastTs === null) lastTs = ts;
+      const dt = (ts - lastTs) / 1000;
+      lastTs = ts;
+      currentTime += dt;
+      if (currentTime >= DURATION) {
+        currentTime = 0;
+      }
+      window.setTime(currentTime);
+      updateUI();
+      requestAnimationFrame(loop);
+    }
+
+    playBtn.addEventListener('click', () => {
+      playing = !playing;
+      playBtn.textContent = playing ? '⏸ إيقاف' : '▶ تشغيل';
+      if (playing) {
+        lastTs = null;
+        requestAnimationFrame(loop);
+      }
+    });
+
+    scrubber.addEventListener('input', (e) => {
+      playing = false;
+      playBtn.textContent = '▶ تشغيل';
+      currentTime = parseFloat(e.target.value);
+      window.setTime(currentTime);
+      updateUI();
+    });
+
+    // Initial frame
+    window.setTime(0.5);
+    if (!isRenderMode) {
+      playing = true;
+      playBtn.textContent = '⏸ إيقاف';
+      requestAnimationFrame(loop);
+    }
+  </script>
+</body>
+</html>

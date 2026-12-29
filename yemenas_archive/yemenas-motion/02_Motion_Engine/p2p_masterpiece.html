@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>YEMNAS | كيف تشتري عملاتك الرقمية عبر P2P يمناس</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&family=Orbitron:wght@800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; background: #03050d; overflow: hidden;
+      font-family: 'Cairo', 'Segoe UI', sans-serif; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #viewport {
+      position: relative; width: 1080px; height: 1920px; overflow: hidden;
+      background: radial-gradient(circle at 50% 38%, #1e144d 0%, #0a0f24 58%, #040610 100%);
+    }
+    #camera { position: absolute; inset: 0; transform-origin: center center; }
+    canvas#bgCanvas, canvas#globeCanvas { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+    canvas#bgCanvas { z-index: 1; }
+    canvas#globeCanvas { z-index: 4; pointer-events: none; }
+    .vignette {
+      position: absolute; inset: 0; z-index: 60; pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 55%, rgba(3,5,13,0.82) 100%);
+    }
+
+    .hud-top {
+      position: absolute; top: 50px; left: 54px; right: 54px;
+      display: flex; justify-content: space-between; align-items: center;
+      z-index: 50; direction: ltr;
+    }
+    .brand-lock { display: flex; align-items: center; gap: 16px; }
+    .y-box {
+      width: 66px; height: 66px; border-radius: 18px; background: #ffffff;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 34px rgba(56,189,248,0.6);
+    }
+    .brand-txt { font-family: 'Orbitron', sans-serif; font-size: 32px; font-weight: 900; letter-spacing: 3px; }
+    .pill-tag {
+      padding: 10px 24px; border-radius: 999px;
+      background: rgba(56,189,248,0.16); border: 2px solid #38bdf8;
+      font-family: 'Orbitron', sans-serif; font-size: 20px; font-weight: 900; color: #e0f2fe;
+    }
+
+    .scene {
+      position: absolute; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none; perspective: 1500px;
+    }
+    .title-lg { font-size: 64px; font-weight: 900; line-height: 1.22; text-align: center; text-shadow: 0 8px 32px rgba(0,0,0,0.75); }
+    .title-md { font-size: 36px; font-weight: 800; color: #cbd5e1; text-align: center; margin-top: 14px; }
+    .grad-text {
+      background: linear-gradient(90deg, #38bdf8, #e879f9, #38bdf8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .step-badge {
+      padding: 8px 28px; border-radius: 999px; margin-bottom: 16px;
+      background: linear-gradient(90deg, rgba(37,99,235,0.45), rgba(124,58,237,0.45));
+      border: 2px solid #38bdf8; font-size: 28px; font-weight: 900; color: #e0f2fe;
+    }
+
+    /* SCENE 1: DARK KEYNOTE STAGE ("TOO MUCH" CHAOS PILE) */
+    .chaos-stage {
+      position: relative; width: 1000px; height: 1080px; margin-top: 20px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .quiet-note {
+      width: 680px; padding: 38px 44px; border-radius: 26px;
+      background: rgba(15, 23, 42, 0.92); border: 2px solid rgba(132, 204, 22, 0.65);
+      font-size: 36px; font-weight: 800; color: #ecfccb; text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8); z-index: 2;
+    }
+    .lime-caret {
+      display: inline-block; width: 5px; height: 42px; background: #84cc16;
+      vertical-align: middle; margin-right: 8px; box-shadow: 0 0 16px #84cc16;
+    }
+    .chaos-item {
+      position: absolute; border-radius: 22px; padding: 18px 26px;
+      background: linear-gradient(145deg, rgba(30,41,82,0.94), rgba(15,23,42,0.97));
+      border: 2px solid rgba(248,113,113,0.7);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.8);
+      font-size: 28px; font-weight: 800; display: flex; align-items: center; gap: 14px;
+    }
+    .red-badge {
+      position: absolute; top: -14px; right: -14px; min-width: 44px; height: 44px;
+      border-radius: 999px; background: #ef4444; color: #fff;
+      font-family: 'Orbitron', sans-serif; font-size: 20px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 20px #ef4444;
+    }
+    .unread-race {
+      position: absolute; top: 40px; right: 40px; z-index: 30;
+      padding: 16px 34px; border-radius: 999px; background: #dc2626;
+      font-family: 'Orbitron', sans-serif; font-size: 38px; font-weight: 900;
+      box-shadow: 0 0 40px rgba(220,38,38,0.8);
+    }
+
+    /* SCENE 2: STEP 1 & 2 — 3D TILT + FLIP PHONE (ACCOUNT -> KYC -> P2P) */
+    .phone-3d-wrap {
+      position: relative; width: 490px; height: 960px; margin-top: 26px; transform-style: preserve-3d;
+    }
+    .phone-face {
+      position: absolute; inset: 0; border-radius: 52px; padding: 14px;
+      background: linear-gradient(145deg, #334155, #0f172a 50%, #4c1d95);
+      border: 2px solid rgba(56,189,248,0.65); box-shadow: 0 35px 90px rgba(0,0,0,0.85);
+      backface-visibility: hidden; overflow: hidden;
+    }
+    .phone-face img { position: absolute; inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px); object-fit: cover; border-radius: 40px; }
+    .phone-back { transform: rotateY(180deg); }
+    .floor-shadow {
+      width: 440px; height: 44px; margin-top: 26px; border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(56,189,248,0.38) 0%, rgba(0,0,0,0.75) 55%, transparent 75%);
+      filter: blur(8px);
+    }
+    .glass-lens {
+      position: absolute; width: 210px; height: 210px; border-radius: 50%;
+      border: 4px solid #38bdf8; box-shadow: 0 0 40px rgba(56,189,248,0.65);
+      background: rgba(56,189,248,0.08); backdrop-filter: brightness(1.18); z-index: 25;
+    }
+
+    /* SCENE 3: FLOATING PAYMENT WALLETS & CRYPTO AROUND APP (3D ORBIT) */
+    .app-core {
+      position: absolute; left: 540px; top: 1030px; transform: translate(-50%, -50%);
+      width: 340px; height: 690px; border-radius: 44px; padding: 10px; z-index: 8;
+      background: linear-gradient(145deg, #334155, #0f172a, #4c1d95);
+      border: 3px solid rgba(56,189,248,0.85);
+      box-shadow: 0 0 90px rgba(37,99,235,0.6), 0 0 140px rgba(124,58,237,0.45);
+    }
+    .app-core img { width: 100%; height: 100%; object-fit: cover; border-radius: 34px; }
+    #orbitBack { position: absolute; inset: 0; z-index: 3; }
+    #orbitFront { position: absolute; inset: 0; z-index: 15; }
+    .float-node {
+      position: absolute; display: flex; flex-direction: column; align-items: center; gap: 6px;
+      transform: translate(-50%, -50%);
+    }
+    .float-icon {
+      width: 104px; height: 104px; border-radius: 28px;
+      background: linear-gradient(155deg, rgba(24,32,68,0.95), rgba(10,14,32,0.98));
+      border: 2.5px solid rgba(56,189,248,0.85);
+      box-shadow: 0 14px 36px rgba(0,0,0,0.7), 0 0 24px rgba(56,189,248,0.35);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 32px; overflow: hidden;
+    }
+    .float-icon img { width: 100%; height: 100%; object-fit: cover; border-radius: 26px; }
+    .float-label {
+      padding: 3px 14px; border-radius: 999px; background: rgba(10,14,32,0.94);
+      border: 1px solid rgba(168,85,247,0.6); font-size: 20px; font-weight: 800; white-space: nowrap;
+    }
+
+    /* SCENE 4: SLOT-MACHINE ROTATOR + LIVE ESCROW CHAT */
+    .accent-pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 92px; padding: 0 42px; border-radius: 999px; margin-top: 14px;
+      background: linear-gradient(90deg, #2563eb, #7c3aed); border: 3px solid #38bdf8;
+      box-shadow: 0 0 40px rgba(56,189,248,0.45); overflow: hidden;
+    }
+    .slot-word { font-size: 48px; font-weight: 900; white-space: nowrap; }
+    .chat-box {
+      width: 900px; height: 900px; border-radius: 42px; margin-top: 34px;
+      background: linear-gradient(160deg, rgba(20,26,56,0.95), rgba(10,14,32,0.98));
+      border: 2px solid rgba(56,189,248,0.55); box-shadow: 0 36px 100px rgba(0,0,0,0.85);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .chat-header {
+      padding: 26px 36px; background: rgba(15,23,52,0.95);
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .chat-body { flex: 1; padding: 34px; display: flex; flex-direction: column; gap: 22px; }
+    .msg-row { display: flex; width: 100%; }
+    .msg-row.buyer { justify-content: flex-start; }
+    .msg-row.escrow { justify-content: flex-end; }
+    .msg-bubble { max-width: 80%; padding: 22px 30px; border-radius: 28px; font-size: 30px; font-weight: 800; line-height: 1.35; }
+    .buyer .msg-bubble { background: linear-gradient(135deg, #2563eb, #4f46e5); border-bottom-right-radius: 8px; }
+    .escrow .msg-bubble { background: rgba(30,41,82,0.95); border: 2px solid #10b981; border-bottom-left-radius: 8px; color: #ecfdf5; }
+    .typing-dots { display: inline-flex; gap: 10px; align-items: center; height: 38px; padding: 0 8px; }
+    .typing-dots span { width: 13px; height: 13px; border-radius: 50%; background: #38bdf8; display: inline-block; }
+
+    /* SCENE 5: RECEIVE IN WALLET + COUNTER */
+    .wallet-card {
+      width: 860px; padding: 54px 44px; border-radius: 44px;
+      background: linear-gradient(160deg, rgba(22,30,66,0.95), rgba(12,16,36,0.98));
+      border: 3px solid #10b981; box-shadow: 0 30px 90px rgba(0,0,0,0.8), 0 0 80px rgba(16,185,129,0.35);
+      display: flex; flex-direction: column; align-items: center; gap: 24px;
+    }
+    .usdt-counter {
+      font-family: 'Orbitron', sans-serif; font-size: 92px; font-weight: 900;
+      color: #fde047; direction: ltr; text-shadow: 0 0 40px rgba(251,191,36,0.5);
+    }
+
+    /* SCENE 6: LOGO SHARDS LOCK */
+    .logo-lock-box { position: relative; width: 420px; height: 420px; display: flex; align-items: center; justify-content: center; }
+    .light-sweep { position: absolute; top: -60px; bottom: -60px; width: 140px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.88), transparent); transform: rotate(25deg); opacity: 0; }
+    .tracked-tagline { margin-top: 38px; font-family: 'Orbitron', sans-serif; font-size: 52px; font-weight: 900; color: #e0f2fe; direction: ltr; }
+    .cta-pill {
+      margin-top: 40px; padding: 26px 68px; border-radius: 999px;
+      background: linear-gradient(90deg, #2563eb, #7c3aed, #db2777);
+      font-size: 40px; font-weight: 900; box-shadow: 0 20px 60px rgba(124,58,237,0.65);
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <div id="camera">
+      <canvas id="bgCanvas" width="1080" height="1920"></canvas>
+      <canvas id="globeCanvas" width="1080" height="1920"></canvas>
+
+      <div class="hud-top">
+        <div class="brand-lock">
+          <div class="y-box"><svg width="40" height="40" viewBox="0 0 100 100" fill="none"><path d="M18 16H38L50 42L62 16H82L59 58V86H41V58L18 16Z" fill="#171b4d"/></svg></div>
+          <div class="brand-txt">YEMNAS</div>
+        </div>
+        <div class="pill-tag">P2P CRYPTO GUIDE</div>
+      </div>
+
+      <!-- SCENE 1 (0.0 - 4.8s): DARK KEYNOTE STAGE ("TOO MUCH" CHAOS) + FORMAL HOOK -->
+      <div class="scene" id="scene1">
+        <div class="title-lg" style="padding: 0 40px;">كيف تشتري عملاتك الرقمية <span class="grad-text">بكل سهولة؟</span></div>
+        <div class="title-md">من فوضى الطرق التقليدية إلى نظام P2P يمناس</div>
+        <div class="chaos-stage" id="chaosStage">
+          <div class="unread-race" id="unreadRace">إشعارات متراكمة: 1</div>
+          <div class="quiet-note" id="quietNote">أبحث عن طريقة رسمية وآمنة لشراء USDT...<span class="lime-caret" id="limeCaret"></span></div>
+          <div id="chaosPile"></div>
+        </div>
+      </div>
+
+      <!-- SCENE 2 (4.8 - 10.5s): STEP 1 & 2 (ACCOUNT & KYC -> FLIP TO P2P MARKET) -->
+      <div class="scene" id="scene2">
+        <div class="step-badge" id="s2Badge">الخطوة 1: إنشاء الحساب والتوثيق</div>
+        <div class="title-lg" id="s2Title">سجّل ووثّق حسابك <span class="grad-text">في دقائق</span></div>
+        <div class="phone-3d-wrap" id="s2Phone">
+          <div class="phone-face">
+            <img src="mobile_shots/001_login_page.jpg" id="s2Login">
+            <img src="mobile_shots/101_kyc_01_top.jpg" id="s2Kyc" style="opacity:0;">
+          </div>
+          <div class="phone-face phone-back">
+            <img src="assets/screen_p2p.png" alt="P2P Market">
+            <div class="glass-lens" id="s2Lens" style="opacity:0;"></div>
+          </div>
+        </div>
+        <div class="floor-shadow" id="s2Shadow"></div>
+      </div>
+
+      <!-- SCENE 3 (10.5 - 17.5s): STEP 3 — FLOATING PAYMENT WALLETS & CRYPTO AROUND APP -->
+      <div class="scene" id="scene3">
+        <div style="position:absolute; top:168px; display:flex; flex-direction:column; align-items:center; z-index:40;">
+          <div class="step-badge">الخطوة 2: اختيار وسيلة الدفع والعملة</div>
+          <div class="title-lg">كل المحافظ اليمنية <span class="grad-text">حول تطبيقك</span></div>
+          <div class="title-md">الكريمي • جوالي • فلوسك • ون كاش • جيب • موبايل موني • حاسب</div>
+        </div>
+        <div id="orbitBack"></div>
+        <div class="app-core" id="s3Core"><img src="assets/screen_p2p.png" alt="Yemenas App"></div>
+        <div id="orbitFront"></div>
+      </div>
+
+      <!-- SCENE 4 (17.5 - 23.0s): STEP 4 — ESCROW CHAT + SLOT MACHINE FLOW -->
+      <div class="scene" id="scene4">
+        <div class="step-badge">الخطوة 3: تنفيذ الصفقة بحجز الضمان</div>
+        <div class="title-lg" style="font-size:52px;">تحويلك محمي بـ</div>
+        <div class="accent-pill" id="s4Pill" style="width:390px;"><div class="slot-word" id="s4Word">حجز الضمان</div></div>
+        <div class="chat-box">
+          <div class="chat-header">
+            <div style="font-size:30px;font-weight:900;">غرفة صفقة P2P — #8492</div>
+            <div style="font-size:22px;font-weight:800;color:#10b981;">الضمان نشط</div>
+          </div>
+          <div class="chat-body">
+            <div class="msg-row buyer" id="m0"><div class="msg-bubble">طلب شراء 500 USDT — وسيلة الدفع: الكريمي</div></div>
+            <div class="msg-row escrow" id="m1"><div class="msg-bubble" id="m1B"></div></div>
+            <div class="msg-row buyer" id="m2"><div class="msg-bubble">تم التحويل وإرفاق إيصال السداد</div></div>
+            <div class="msg-row escrow" id="m3"><div class="msg-bubble" id="m3B"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCENE 5 (23.0 - 26.2s): STEP 5 — RECEIVE CRYPTO IN WALLET -->
+      <div class="scene" id="scene5">
+        <div class="step-badge">الخطوة 4: استلام الرصيد في محفظتك</div>
+        <div class="wallet-card" id="s5Card">
+          <img src="assets/j_usdt.png" style="width:150px;height:150px;border-radius:50%;border:4px solid #10b981;box-shadow:0 0 40px rgba(16,185,129,0.5);">
+          <div style="font-size:38px;font-weight:800;color:#cbd5e1;">تم إضافة الرصيد إلى محفظتك في يمناس</div>
+          <div class="usdt-counter" id="s5Counter">+0.00 USDT</div>
+          <div style="padding:14px 40px;border-radius:999px;background:#059669;font-size:34px;font-weight:900;">عملية مكتملة بنجاح</div>
+        </div>
+      </div>
+
+      <!-- SCENE 6 (26.0 - 30.0s): LOGO SHARDS LOCK & CTA -->
+      <div class="scene" id="scene6">
+        <div class="logo-lock-box">
+          <svg width="420" height="420" viewBox="0 0 200 200" style="overflow:visible;">
+            <g id="wireframeGroup" stroke="#38bdf8" stroke-width="2.5" fill="none">
+              <polygon points="36,32 76,32 100,84" stroke-dasharray="240" id="wf0"/>
+              <polygon points="164,32 124,32 100,84" stroke-dasharray="240" id="wf1"/>
+              <polygon points="76,32 124,32 100,84" stroke-dasharray="240" id="wf2"/>
+              <polygon points="82,116 118,116 100,172" stroke-dasharray="240" id="wf3"/>
+              <polygon points="82,116 100,84 118,116" stroke-dasharray="240" id="wf4"/>
+            </g>
+            <g id="shardsGroup">
+              <polygon class="shard" points="36,32 76,32 100,84" fill="#ffffff"/>
+              <polygon class="shard" points="164,32 124,32 100,84" fill="#e2e8f0"/>
+              <polygon class="shard" points="76,32 100,84 82,116" fill="#cbd5e1"/>
+              <polygon class="shard" points="124,32 100,84 118,116" fill="#94a3b8"/>
+              <polygon class="shard" points="82,116 118,116 100,172" fill="#ffffff"/>
+              <polygon class="shard" points="82,116 100,172 82,172" fill="#e2e8f0"/>
+              <polygon class="shard" points="118,116 100,172 118,172" fill="#cbd5e1"/>
+            </g>
+          </svg>
+          <div class="light-sweep" id="lightSweep"></div>
+        </div>
+        <div class="tracked-tagline" id="trackedTag">YEMENAS.COM</div>
+        <div class="cta-pill" id="finalCta">ابدأ تداول P2P بثقة على يمناس</div>
+      </div>
+    </div>
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const DURATION = 30.0;
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const invLerp = (a, b, v) => clamp((v - a) / (b - a));
+    const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+    const easeInOutCubic = t => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2;
+    const easeOutBack = (t, s = 1.70158) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+
+    // Scene 1: Chaos Pile Items (14 dropping/flinging/popping notifications & cards)
+    const CHAOS_DATA = [
+      { text: 'رسالة غير مقروءة: السعر تغير!', badge: '12', x: -240, y: -260, r: -10, t: 0.4 },
+      { text: 'تأكيد يدوي للتحويل...', badge: '5', x: 230, y: -210, r: 8, t: 0.7 },
+      { text: 'انتظار رد الوسيط الخارجي', badge: '24', x: -200, y: 120, r: -6, t: 1.0 },
+      { text: 'عمولة تحويل إضافية 5%', badge: '!', x: 220, y: 180, r: 12, t: 1.3 },
+      { text: 'مطلوب إثبات جديد', badge: '8', x: -60, y: -110, r: 5, t: 1.6 },
+      { text: 'تأخر استلام USDT', badge: '31', x: 70, y: 40, r: -9, t: 1.9 },
+      { text: 'صورة إيصال غير واضحة', badge: '9', x: -210, y: -20, r: 11, t: 2.2 },
+      { text: 'تحديث أسعار الصرف', badge: '47', x: 180, y: -70, r: -7, t: 2.45 },
+      { text: 'تنبيه: انتهاء مهلة الطلب', badge: '99+', x: 0, y: -10, r: 3, t: 2.7 }
+    ];
+    const chaosPile = document.getElementById('chaosPile');
+    const chaosEls = CHAOS_DATA.map(c => {
+      const d = document.createElement('div');
+      d.className = 'chaos-item';
+      d.innerHTML = `<span>${c.text}</span><div class="red-badge">${c.badge}</div>`;
+      chaosPile.appendChild(d);
+      return { el: d, ...c };
+    });
+
+    // Scene 3: 12 Floating Nodes (7 Yemeni Wallets + 5 Crypto Coins from images.jfif)
+    const ORBIT_ITEMS = [
+      { label: 'الكريمي', code: 'K', bg: 'linear-gradient(135deg,#0284c7,#0369a1)' },
+      { label: 'BTC', img: 'assets/j_btc.png' },
+      { label: 'جوالي', code: 'ج', bg: 'linear-gradient(135deg,#059669,#10b981)' },
+      { label: 'USDT', img: 'assets/j_usdt.png' },
+      { label: 'فلوسك', code: 'ف', bg: 'linear-gradient(135deg,#7c3aed,#a855f7)' },
+      { label: 'ETH', img: 'assets/j_eth.png' },
+      { label: 'ون كاش', code: '1', bg: 'linear-gradient(135deg,#ea580c,#f97316)' },
+      { label: 'LTC', img: 'assets/j_ltc.png' },
+      { label: 'جيب', code: 'جـ', bg: 'linear-gradient(135deg,#2563eb,#38bdf8)' },
+      { label: 'BNB', img: 'assets/j_bnb.png' },
+      { label: 'موبايل موني', code: 'M', bg: 'linear-gradient(135deg,#db2777,#ec4899)' },
+      { label: 'حاسب', code: 'ح', bg: 'linear-gradient(135deg,#0d9488,#14b8a6)' }
+    ];
+    const orbitBack = document.getElementById('orbitBack'), orbitFront = document.getElementById('orbitFront');
+    const orbitNodes = ORBIT_ITEMS.map((item, i) => {
+      const phi = Math.acos(1 - 2 * (i + 0.5) / ORBIT_ITEMS.length);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const el = document.createElement('div');
+      el.className = 'float-node';
+      const inner = item.img ? `<img src="${item.img}">` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:${item.bg};">${item.code}</div>`;
+      el.innerHTML = `<div class="float-icon">${inner}</div><div class="float-label">${item.label}</div>`;
+      orbitFront.appendChild(el);
+      return { el, phi, theta, i };
+    });
+
+    const S4_WORDS = [
+      { text: 'حجز الضمان', w: 380 },
+      { text: 'توثيق الطرفين', w: 440 },
+      { text: 'دعم 24/7', w: 350 },
+      { text: 'استلام فوري', w: 410 }
+    ];
+    const shardOffsets = [
+      { x: -240, y: -180, r: -45 }, { x: 240, y: -180, r: 45 },
+      { x: -260, y: 40, r: -30 }, { x: 260, y: 40, r: 30 },
+      { x: 0, y: 260, r: 15 }, { x: -180, y: 220, r: -40 }, { x: 180, y: 220, r: 40 }
+    ];
+
+    const bgCtx = document.getElementById('bgCanvas').getContext('2d');
+    const globeCtx = document.getElementById('globeCanvas').getContext('2d');
+    const shockwaves = [4.8, 10.5, 17.5, 23.0, 26.0, 27.6];
+
+    function sceneAlpha(t, s, e, f = 0.28) {
+      if (t < s - f || t > e + f) return 0;
+      return Math.min(invLerp(s - f*0.2, s + f, t), 1 - invLerp(e - f, e + f*0.2, t));
+    }
+    function typingDotsHTML(t) {
+      const d1 = Math.sin(t*14)*6, d2 = Math.sin(t*14+1.2)*6, d3 = Math.sin(t*14+2.4)*6;
+      return `<div class="typing-dots"><span style="transform:translateY(${d1}px)"></span><span style="transform:translateY(${d2}px)"></span><span style="transform:translateY(${d3}px)"></span></div>`;
+    }
+
+    window.setTime = function(t) {
+      t = clamp(t, 0, DURATION);
+      bgCtx.clearRect(0, 0, 1080, 1920);
+      globeCtx.clearRect(0, 0, 1080, 1920);
+      for (const sw of shockwaves) {
+        const dt = t - sw;
+        if (dt >= 0 && dt < 0.85) {
+          const p = dt / 0.85;
+          bgCtx.save(); bgCtx.globalAlpha = (1 - p)*0.65; bgCtx.strokeStyle = '#38bdf8';
+          bgCtx.lineWidth = 10*(1-p); bgCtx.beginPath(); bgCtx.arc(540, 960, easeOutCubic(p)*1050, 0, Math.PI*2); bgCtx.stroke(); bgCtx.restore();
+        }
+      }
+
+      const thudDt = t - 27.6;
+      document.getElementById('camera').style.transform = `scale(${(thudDt>=0 && thudDt<0.45) ? 1+0.05*Math.sin((thudDt/0.45)*Math.PI) : 1})`;
+
+      // SCENE 1 (0.0 - 4.8s): DARK KEYNOTE CHAOS STAGE
+      const s1 = document.getElementById('scene1'), a1 = sceneAlpha(t, 0.0, 4.8, 0.25);
+      s1.style.opacity = a1;
+      if (a1 > 0) {
+        document.getElementById('limeCaret').style.opacity = Math.sin(t * 8) > 0 ? 1 : 0.15;
+        const count = Math.min(99, Math.floor(1 + invLerp(0.3, 4.0, t) * 98));
+        document.getElementById('unreadRace').textContent = `إشعارات متراكمة: ${count}${count >= 99 ? '+' : ''}`;
+        const tremble = t > 2.6 ? Math.sin(t * 48) * 6 : 0;
+        document.getElementById('chaosStage').style.transform = `translate(${tremble}px, ${tremble*0.5}px)`;
+        document.getElementById('quietNote').style.opacity = lerp(1, 0.25, invLerp(2.0, 3.8, t));
+        chaosEls.forEach(c => {
+          const p = easeOutBack(invLerp(c.t, c.t + 0.45, t));
+          c.el.style.opacity = clamp(p);
+          c.el.style.transform = `translate(${c.x}px, ${lerp(-600, c.y, p)}px) rotate(${c.r}deg) scale(${0.6 + 0.4 * p})`;
+        });
+      }
+
+      // SCENE 2 (4.8 - 10.5s): STEP 1 & 2 — 3D TILT + FLIP PHONE
+      const s2 = document.getElementById('scene2'), a2 = sceneAlpha(t, 4.8, 10.5, 0.28);
+      s2.style.opacity = a2;
+      if (a2 > 0) {
+        const local = t - 4.8;
+        const tiltIn = easeOutCubic(invLerp(0.0, 1.0, local));
+        const rotX = lerp(25, 0, tiltIn), sway = Math.sin(local * 2.1) * 4 * tiltIn;
+        const flip = easeInOutCubic(invLerp(2.7, 3.6, local)) * 180;
+        document.getElementById('s2Phone').style.transform = `rotateX(${rotX}deg) rotateY(${sway + flip}deg)`;
+        document.getElementById('s2Shadow').style.transform = `scaleX(${0.7 + 0.3 * tiltIn})`;
+        // Front face: Login (0-1.4s) -> KYC (1.4-2.8s)
+        document.getElementById('s2Kyc').style.opacity = easeInOutCubic(invLerp(1.3, 1.8, local));
+        if (local >= 2.9) {
+          document.getElementById('s2Badge').textContent = 'الخطوة 2: الدخول إلى سوق P2P';
+          document.getElementById('s2Title').innerHTML = 'اختر <span class="grad-text">الشراء وحدد السعر</span>';
+        } else {
+          document.getElementById('s2Badge').textContent = 'الخطوة 1: إنشاء الحساب والتوثيق';
+          document.getElementById('s2Title').innerHTML = 'سجّل ووثّق حسابك <span class="grad-text">في دقائق</span>';
+        }
+        const lensP = invLerp(3.7, 5.4, local);
+        const lens = document.getElementById('s2Lens');
+        lens.style.opacity = lensP > 0 && lensP < 1 ? 1 : 0;
+        lens.style.left = `${lerp(60, 240, lensP)}px`; lens.style.top = `${lerp(140, 240, Math.sin(lensP*Math.PI))}px`;
+      }
+
+      // SCENE 3 (10.5 - 17.5s): FLOATING WALLETS & CRYPTO AROUND APP
+      const s3 = document.getElementById('scene3'), a3 = sceneAlpha(t, 10.5, 17.5, 0.28);
+      s3.style.opacity = a3;
+      if (a3 > 0) {
+        const local = t - 10.5, rotY = local * 0.72, tiltX = 0.28;
+        globeCtx.save(); globeCtx.globalAlpha = a3; globeCtx.translate(540, 1030); globeCtx.rotate(-0.2);
+        for (const lat of [-0.6, -0.25, 0.1, 0.45]) {
+          const rx = Math.cos(lat)*435;
+          globeCtx.strokeStyle = 'rgba(56,189,248,0.22)'; globeCtx.lineWidth = 2;
+          globeCtx.beginPath(); globeCtx.ellipse(0, Math.sin(lat)*435, rx, rx*0.34, 0, 0, Math.PI*2); globeCtx.stroke();
+        }
+        globeCtx.restore();
+        orbitNodes.forEach(({ el, phi, theta, i }) => {
+          const pop = easeOutBack(invLerp(0.15 + i * 0.08, 0.7 + i * 0.08, local));
+          const R = 430 * pop;
+          const x0 = R*Math.sin(phi)*Math.cos(theta+rotY), y0 = R*Math.cos(phi), z0 = R*Math.sin(phi)*Math.sin(theta+rotY);
+          const y = y0*Math.cos(tiltX) - z0*Math.sin(tiltX), z = y0*Math.sin(tiltX) + z0*Math.cos(tiltX);
+          const depth = (z + 430) / 860;
+          if (z < 0 && el.parentElement !== orbitBack) orbitBack.appendChild(el);
+          if (z >= 0 && el.parentElement !== orbitFront) orbitFront.appendChild(el);
+          el.style.left = `${540 + x0}px`; el.style.top = `${1030 + y}px`;
+          el.style.transform = `translate(-50%, -50%) scale(${lerp(0.54, 1.22, depth)})`;
+          el.style.opacity = lerp(0.28, 1.0, depth) * clamp(pop);
+          el.style.zIndex = Math.round(z + 500);
+        });
+      }
+
+      // SCENE 4 (17.5 - 23.0s): SLOT ROTATOR + ESCROW CHAT
+      const s4 = document.getElementById('scene4'), a4 = sceneAlpha(t, 17.5, 23.0, 0.28);
+      s4.style.opacity = a4;
+      if (a4 > 0) {
+        const local = Math.max(0, t - 17.5);
+        const idx = Math.max(0, Math.min(S4_WORDS.length - 1, Math.floor(local / 1.3)));
+        const subT = (local % 1.3) / 1.3;
+        document.getElementById('s4Pill').style.width = `${S4_WORDS[idx].w}px`;
+        const wEl = document.getElementById('s4Word');
+        wEl.textContent = S4_WORDS[idx].text;
+        wEl.style.transform = `translateY(${(1 - easeOutBack(clamp(subT/0.25)))*60}px)`;
+
+        const p0 = easeOutBack(invLerp(0.15, 0.6, local));
+        document.getElementById('m0').style.opacity = clamp(p0);
+        document.getElementById('m1').style.opacity = invLerp(0.75, 1.0, local);
+        document.getElementById('m1B').innerHTML = local < 1.65 ? typingDotsHTML(t) : 'المبلغ محجوز بضمان يمناس — نفّذ التحويل الحين';
+        const p2 = easeOutBack(invLerp(2.3, 2.75, local));
+        document.getElementById('m2').style.opacity = clamp(p2);
+        document.getElementById('m3').style.opacity = invLerp(2.9, 3.15, local);
+        document.getElementById('m3B').innerHTML = local < 3.8 ? typingDotsHTML(t) : 'تم تحرير 500 USDT لمحفظتك فوراً!';
+      }
+
+      // SCENE 5 (23.0 - 26.2s): WALLET RECEIVE
+      const s5 = document.getElementById('scene5'), a5 = sceneAlpha(t, 23.0, 26.2, 0.25);
+      s5.style.opacity = a5;
+      if (a5 > 0) {
+        const p = easeOutBack(invLerp(23.05, 23.6, t));
+        document.getElementById('s5Card').style.transform = `scale(${0.75 + 0.25 * p})`;
+        const val = easeOutCubic(invLerp(23.2, 24.7, t)) * 500;
+        document.getElementById('s5Counter').textContent = `+${val.toFixed(2)} USDT`;
+      }
+
+      // SCENE 6 (26.0 - 30.0s): LOGO SHARDS LOCK
+      const s6 = document.getElementById('scene6'), a6 = sceneAlpha(t, 26.0, 30.2, 0.25);
+      s6.style.opacity = a6;
+      if (a6 > 0) {
+        const wfP = easeOutCubic(invLerp(26.05, 26.8, t));
+        [0,1,2,3,4].forEach(i => { document.getElementById(`wf${i}`).style.strokeDashoffset = 240 * (1 - wfP); });
+        document.getElementById('wireframeGroup').style.opacity = 1 - invLerp(27.35, 27.65, t);
+        document.querySelectorAll('#shardsGroup .shard').forEach((sh, i) => {
+          const sp = easeOutBack(invLerp(26.7 + i * 0.08, 27.4 + i * 0.08, t), 1.35);
+          const off = shardOffsets[i];
+          sh.style.opacity = clamp(sp * 1.5); sh.style.transformOrigin = '100px 100px';
+          sh.style.transform = `translate(${lerp(off.x, 0, sp)}px, ${lerp(off.y, 0, sp)}px) rotate(${lerp(off.r, 0, sp)}deg) scale(${0.4 + 0.6 * sp})`;
+        });
+        const swP = invLerp(27.65, 28.4, t), sweep = document.getElementById('lightSweep');
+        sweep.style.opacity = swP > 0 && swP < 1 ? 0.85 : 0; sweep.style.left = `${lerp(-180, 480, swP)}px`;
+        const tagP = easeOutCubic(invLerp(27.8, 28.5, t)), tag = document.getElementById('trackedTag');
+        tag.style.opacity = tagP; tag.style.letterSpacing = `${lerp(28, 8, tagP)}px`;
+        const ctaP = easeOutBack(invLerp(28.2, 28.8, t)), cta = document.getElementById('finalCta');
+        cta.style.opacity = clamp(ctaP); cta.style.transform = `scale(${0.75 + 0.25 * ctaP})`;
+      }
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>YEMNAS | تعدين عملة يمناس — النسخة الزجاجية الفاخرة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&family=Inter:wght@800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; background: #04060e; overflow: hidden;
+      font-family: 'Cairo', 'Inter', sans-serif; color: #f8fafc;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #viewport {
+      position: relative; width: 1080px; height: 1920px; overflow: hidden;
+      background: #060918;
+    }
+    canvas#meshCanvas { position: absolute; inset: 0; width: 1080px; height: 1920px; z-index: 1; }
+    .vignette {
+      position: absolute; inset: 0; z-index: 60; pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 54%, rgba(3,5,12,0.82) 100%);
+    }
+
+    /* Official Header */
+    .brand-bar {
+      position: absolute; top: 50px; left: 56px; right: 56px;
+      display: flex; justify-content: space-between; align-items: center;
+      z-index: 50; direction: ltr;
+    }
+    .brand-left { display: flex; align-items: center; gap: 14px; }
+    .brand-left img { width: 56px; height: 56px; border-radius: 15px; box-shadow: 0 0 28px rgba(56,189,248,0.5); }
+    .brand-txt { font-family: 'Inter', sans-serif; font-size: 30px; font-weight: 900; letter-spacing: 3px; }
+
+    /* STYLE 1: ENDLESS HORIZONTAL MARQUEE BANDS (Solid, Outline, Pill-Logo, Tilted & Crossing) */
+    .marquee-layer {
+      position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 170px 0 260px;
+    }
+    .band-wrap {
+      width: 1400px; margin-left: -160px; overflow: hidden; white-space: nowrap; direction: ltr;
+    }
+    .band-track { display: inline-flex; align-items: center; gap: 28px; will-change: transform; }
+    .band-solid { font-family: 'Inter', sans-serif; font-size: 56px; font-weight: 900; color: rgba(255,255,255,0.16); letter-spacing: 3px; }
+    .band-outline {
+      font-family: 'Inter', sans-serif; font-size: 64px; font-weight: 900; letter-spacing: 4px;
+      color: transparent; -webkit-text-stroke: 2px rgba(56,189,248,0.34);
+    }
+    .band-pill {
+      padding: 6px 26px; border-radius: 999px;
+      background: rgba(124,58,237,0.22); border: 1.5px solid rgba(168,85,247,0.45);
+      font-size: 32px; font-weight: 900; color: rgba(224,242,254,0.75);
+    }
+    .band-sep { color: #38bdf8; font-size: 32px; opacity: 0.7; }
+
+    /* STYLE 2: CSS 3D PHONE (25 deg tilt -> floor shadow -> sway -> 180 deg flip) */
+    .phone-stage {
+      position: absolute; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      perspective: 1500px; padding-bottom: 120px;
+    }
+    .headline-fade {
+      font-size: 58px; font-weight: 900; text-align: center; margin-bottom: 28px;
+      text-shadow: 0 10px 35px rgba(0,0,0,0.85);
+    }
+    .accent { background: linear-gradient(90deg, #38bdf8, #e879f9, #38bdf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+    .phone-3d {
+      position: relative; width: 460px; height: 930px; transform-style: preserve-3d;
+    }
+    .phone-face {
+      position: absolute; inset: 0; border-radius: 50px; padding: 12px;
+      background: linear-gradient(145deg, #334155, #0f172a 55%, #4c1d95);
+      border: 1.5px solid rgba(255,255,255,0.22);
+      box-shadow: 0 40px 100px rgba(0,0,0,0.88);
+      backface-visibility: hidden; overflow: hidden;
+    }
+    .phone-face img { width: 100%; height: 100%; object-fit: cover; border-radius: 38px; }
+    .phone-back { transform: rotateY(180deg); }
+    .floor-shadow {
+      width: 420px; height: 44px; margin-top: 26px; border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(56,189,248,0.4) 0%, rgba(0,0,0,0.75) 55%, transparent 75%);
+      filter: blur(8px);
+    }
+
+    /* STYLE 3: FROSTED GLASS 3D CARDS WITH CATCH-LIGHT, SHEEN & VOICE WAVEFORM ORB */
+    .glass-card {
+      position: absolute; border-radius: 32px;
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(24px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 28px 70px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.3);
+      overflow: hidden; z-index: 32;
+    }
+    .glass-sheen {
+      position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+      background: linear-gradient(120deg, transparent 38%, rgba(255,255,255,0.16) 50%, transparent 62%);
+      pointer-events: none;
+    }
+    .catch-dot {
+      position: absolute; width: 14px; height: 14px; border-radius: 50%;
+      background: #ffffff; box-shadow: 0 0 20px 6px rgba(56,189,248,0.9);
+      pointer-events: none;
+    }
+
+    /* Floating Voice Waveform + Glowing Orb Card */
+    .voice-glass {
+      bottom: 110px; left: 60px; right: 60px; height: 150px;
+      padding: 20px 34px; display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    }
+    .glow-orb {
+      width: 78px; height: 78px; border-radius: 50%; flex-shrink: 0;
+      background: radial-gradient(circle at 35% 35%, #e0f2fe, #38bdf8 45%, #7c3aed 85%);
+      box-shadow: 0 0 36px rgba(56,189,248,0.8), 0 0 70px rgba(124,58,237,0.55);
+    }
+    .wave-bars { display: flex; align-items: center; gap: 7px; height: 64px; flex: 1; justify-content: center; }
+    .w-bar { width: 7px; border-radius: 999px; background: linear-gradient(to top, #38bdf8, #e879f9); }
+
+    /* Floating Stats/Chips Frosted Glass Card */
+    .chips-glass {
+      top: 155px; left: 56px; padding: 18px 24px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .g-chip {
+      padding: 8px 18px; border-radius: 999px; font-size: 22px; font-weight: 800;
+      background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.45);
+      display: flex; align-items: center; gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <canvas id="meshCanvas" width="1080" height="1920"></canvas>
+
+    <div class="brand-bar">
+      <div class="brand-left">
+        <img src="assets/official_favicon.svg" alt="YEMNAS">
+        <div class="brand-txt">YEMNAS</div>
+      </div>
+      <div class="g-chip" style="direction:ltr;">YEMENAS.COM</div>
+    </div>
+
+    <!-- STYLE 1: ENDLESS HORIZONTAL BANDS (TILTED & CROSSING IN OPPOSITE DIRECTIONS) -->
+    <div class="marquee-layer">
+      <div class="band-wrap" id="bw0" style="transform:rotate(-5deg);">
+        <div class="band-track" id="bt0">
+          <span class="band-outline">YEMNAS MINING</span><span class="band-sep">✦</span>
+          <span class="band-pill">تعدين مجاني</span><span class="band-sep">•</span>
+          <span class="band-outline">500 DAILY TAPS</span><span class="band-sep">→</span>
+          <span class="band-outline">YEMNAS MINING</span><span class="band-sep">✦</span>
+          <span class="band-pill">تعدين مجاني</span><span class="band-sep">•</span>
+        </div>
+      </div>
+      <div class="band-wrap" id="bw1" style="transform:rotate(4deg);">
+        <div class="band-track" id="bt1">
+          <span class="band-solid">YMN NETWORK</span><span class="band-sep">✦</span>
+          <span class="band-pill">500 ضغطة يومياً</span><span class="band-sep">→</span>
+          <span class="band-solid">ZERO COST</span><span class="band-sep">•</span>
+          <span class="band-solid">YMN NETWORK</span><span class="band-sep">✦</span>
+          <span class="band-pill">500 ضغطة يومياً</span><span class="band-sep">→</span>
+        </div>
+      </div>
+      <div class="band-wrap" id="bw2" style="transform:rotate(-4deg);">
+        <div class="band-track" id="bt2">
+          <span class="band-outline">LEADERBOARD</span><span class="band-sep">•</span>
+          <span class="band-pill">YEMENAS.COM</span><span class="band-sep">✦</span>
+          <span class="band-outline">MINE FROM PHONE</span><span class="band-sep">→</span>
+          <span class="band-outline">LEADERBOARD</span><span class="band-sep">•</span>
+          <span class="band-pill">YEMENAS.COM</span><span class="band-sep">✦</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- STYLE 3: FLOATING 3D FROSTED GLASS CHIPS CARD -->
+    <div class="glass-card chips-glass" id="chipsCard">
+      <div class="glass-sheen" id="sheen1"></div>
+      <div class="catch-dot" id="catch1"></div>
+      <div class="g-chip">500 / 500 ضغطة يومياً</div>
+      <div class="g-chip" style="border-color:rgba(168,85,247,0.6);">100M YMN الشبكة</div>
+    </div>
+
+    <!-- STYLE 2: CSS 3D PHONE (25° TILT -> SHADOW -> SWAY -> 180° FLIP) -->
+    <div class="phone-stage">
+      <div class="headline-fade" id="headline">عدّن عملة <span class="accent">YMN مجاناً</span></div>
+      <div class="phone-3d" id="phone3d">
+        <div class="phone-face"><img src="assets/mining/mining_01_top.jpg" alt="Mining Top"></div>
+        <div class="phone-face phone-back"><img src="assets/mining/mining_04_leaderboard.jpg" alt="Mining Leaderboard"></div>
+      </div>
+      <div class="floor-shadow" id="floorShadow"></div>
+    </div>
+
+    <!-- STYLE 3: FROSTED GLASS VOICE WAVEFORM + GLOWING ORB + CAPTION -->
+    <div class="glass-card voice-glass" id="voiceGlass">
+      <div class="glass-sheen" id="sheen2"></div>
+      <div class="catch-dot" id="catch2"></div>
+      <div class="glow-orb" id="glowOrb"></div>
+      <div style="flex:1; display:flex; flex-direction:column; gap:8px;">
+        <div style="font-size:28px; font-weight:900; color:#ffffff;" id="voCaption">تعرف إنك تقدر تعدّن عملة يمناس مجاناً؟</div>
+        <div class="wave-bars" id="waveBars"></div>
+      </div>
+    </div>
+
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const DURATION = 20.0;
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const invLerp = (a, b, v) => clamp((v - a) / (b - a));
+    const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+    const easeInOutCubic = t => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2;
+
+    // Build 24 voice waveform bars
+    const waveWrap = document.getElementById('waveBars');
+    const bars = Array.from({ length: 24 }, () => {
+      const b = document.createElement('div'); b.className = 'w-bar';
+      waveWrap.appendChild(b); return b;
+    });
+
+    const meshCtx = document.getElementById('meshCanvas').getContext('2d');
+    const VO_LINES = [
+      { s: 0.0, e: 4.6, txt: 'تعرف إنك تقدر تعدّن عملة يمناس الرقمية مجاناً؟' },
+      { s: 4.6, e: 10.5, txt: 'ادخل قسم التعدين واضغط على عملة YMN يومياً' },
+      { s: 10.5, e: 15.5, txt: 'لك 500 ضغطة يومياً وتتصدر قائمة أعلى المساهمين' },
+      { s: 15.5, e: 20.0, txt: 'ابدأ تعدين عملتك الحين مجاناً على YEMENAS.COM' }
+    ];
+
+    window.setTime = function(t) {
+      t = clamp(t, 0, DURATION);
+
+      // 1. Drifting Saturated Mesh-Gradient Backdrop
+      meshCtx.clearRect(0, 0, 1080, 1920);
+      const x1 = 340 + Math.sin(t * 0.6) * 260, y1 = 480 + Math.cos(t * 0.5) * 240;
+      const x2 = 740 + Math.cos(t * 0.7) * 240, y2 = 1340 + Math.sin(t * 0.4) * 260;
+      const g1 = meshCtx.createRadialGradient(x1, y1, 40, x1, y1, 780);
+      g1.addColorStop(0, 'rgba(124, 58, 237, 0.42)'); g1.addColorStop(1, 'transparent');
+      const g2 = meshCtx.createRadialGradient(x2, y2, 40, x2, y2, 760);
+      g2.addColorStop(0, 'rgba(14, 165, 233, 0.34)'); g2.addColorStop(1, 'transparent');
+      meshCtx.fillStyle = g1; meshCtx.fillRect(0, 0, 1080, 1920);
+      meshCtx.fillStyle = g2; meshCtx.fillRect(0, 0, 1080, 1920);
+
+      // 2. Endless Horizontal Marquee Bands (Crossing in opposite directions, wiping in staggered)
+      [
+        { id: 'bt0', wrap: 'bw0', speed: -140, delay: 0.0 },
+        { id: 'bt1', wrap: 'bw1', speed: 120, delay: 0.25 },
+        { id: 'bt2', wrap: 'bw2', speed: -130, delay: 0.5 }
+      ].forEach(b => {
+        const wipe = easeOutCubic(invLerp(b.delay, b.delay + 0.8, t));
+        document.getElementById(b.wrap).style.opacity = wipe;
+        const offset = ((t * b.speed) % 600);
+        document.getElementById(b.id).style.transform = `translateX(${offset}px)`;
+      });
+
+      // 3. CSS 3D Phone: 25° Tilt-In -> Floor Shadow -> Gentle Sway -> 180° Flip at 9.5s
+      const tiltIn = easeOutCubic(invLerp(0.0, 1.3, t));
+      const rotX = lerp(25, 0, tiltIn);
+      const sway = Math.sin(t * 2.0) * 5 * tiltIn;
+      const flip = easeInOutCubic(invLerp(9.2, 10.6, t)) * 180;
+      document.getElementById('phone3d').style.transform = `rotateX(${rotX}deg) rotateY(${sway + flip}deg)`;
+      document.getElementById('floorShadow').style.transform = `scaleX(${0.68 + 0.32 * tiltIn})`;
+
+      const hl = document.getElementById('headline');
+      if (t >= 9.9) {
+        hl.innerHTML = '500 ضغطة يومياً <span class="accent">وتصدّر المساهمين</span>';
+        hl.style.opacity = easeOutCubic(invLerp(9.9, 10.7, t));
+      } else {
+        hl.innerHTML = 'عدّن عملة <span class="accent">YMN مجاناً</span>';
+        hl.style.opacity = easeOutCubic(invLerp(0.2, 0.9, t));
+      }
+
+      // 4. Frosted Glass 3D Parallax + Circling Catch-Light + Voice Waveform Orb
+      const px = Math.sin(t * 1.4) * 10, py = Math.cos(t * 1.1) * 8;
+      document.getElementById('chipsCard').style.transform = `translate3d(${px}px, ${py}px, 0) rotateY(8deg) rotateX(-4deg)`;
+      document.getElementById('voiceGlass').style.transform = `translate3d(${-px*0.6}px, ${-py*0.5}px, 0)`;
+
+      // Circling catch-light along glass edge
+      const a1 = (t * 1.8) % (Math.PI * 2);
+      document.getElementById('catch1').style.left = `${50 + Math.cos(a1) * 48}%`;
+      document.getElementById('catch1').style.top = `${50 + Math.sin(a1) * 46}%`;
+      const a2 = (t * 1.5 + 2) % (Math.PI * 2);
+      document.getElementById('catch2').style.left = `${50 + Math.cos(a2) * 49}%`;
+      document.getElementById('catch2').style.top = `${50 + Math.sin(a2) * 46}%`;
+
+      // Voice waveform + glowing orb synced to VO energy
+      const orbPulse = 1 + 0.12 * Math.abs(Math.sin(t * 9.5));
+      document.getElementById('glowOrb').style.transform = `scale(${orbPulse})`;
+      bars.forEach((b, i) => {
+        const h = 14 + Math.abs(Math.sin(t * 11 + i * 0.65)) * 46;
+        b.style.height = `${h}px`;
+      });
+
+      const seg = VO_LINES.find(l => t >= l.s && t < l.e) || VO_LINES[VO_LINES.length - 1];
+      document.getElementById('voCaption').textContent = seg.txt;
+    };
+  </script>
+</body>
+</html>

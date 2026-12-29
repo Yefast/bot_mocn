@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>YEMNAS | فيزا يمناس تفتح لك العالم — 5 مشاهد</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&family=Orbitron:wght@800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; background: #040610; overflow: hidden;
+      font-family: 'Cairo', 'Segoe UI', sans-serif; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #viewport {
+      position: relative; width: 1080px; height: 1920px; overflow: hidden;
+      background: radial-gradient(circle at 50% 40%, #24165c 0%, #0b1026 58%, #050712 100%);
+    }
+    #camera { position: absolute; inset: 0; transform-origin: center center; }
+    canvas#bgCanvas, canvas#globeCanvas { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+    canvas#bgCanvas { z-index: 1; }
+    canvas#globeCanvas { z-index: 4; pointer-events: none; }
+    .vignette {
+      position: absolute; inset: 0; z-index: 60; pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(4,6,16,0.8) 100%);
+    }
+
+    /* Prominent Bright Top Brand Bar (NO 'إصدار فوري') */
+    .hud-top {
+      position: absolute; top: 52px; left: 56px; right: 56px;
+      display: flex; justify-content: space-between; align-items: center;
+      z-index: 50; direction: ltr;
+    }
+    .brand-lock { display: flex; align-items: center; gap: 16px; }
+    .y-box {
+      width: 68px; height: 68px; border-radius: 18px; background: #ffffff;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 36px rgba(56,189,248,0.65);
+    }
+    .brand-txt {
+      font-family: 'Orbitron', sans-serif; font-size: 34px; font-weight: 900; letter-spacing: 3px;
+      color: #ffffff; text-shadow: 0 0 24px rgba(56,189,248,0.55);
+    }
+    .pill-tag {
+      padding: 12px 26px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16); border: 2px solid #38bdf8;
+      font-family: 'Orbitron', sans-serif; font-size: 22px; font-weight: 900; color: #e0f2fe;
+    }
+
+    .scene {
+      position: absolute; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none; perspective: 1400px;
+    }
+    .title-xl { font-size: 84px; font-weight: 900; line-height: 1.18; text-align: center; text-shadow: 0 10px 40px rgba(0,0,0,0.75); }
+    .title-lg { font-size: 68px; font-weight: 900; line-height: 1.2; text-align: center; white-space: nowrap; text-shadow: 0 8px 32px rgba(0,0,0,0.7); }
+    .title-md { font-size: 38px; font-weight: 800; color: #cbd5e1; text-align: center; margin-top: 18px; }
+    .grad-text {
+      background: linear-gradient(90deg, #38bdf8, #e879f9, #38bdf8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+
+    /* SCENE 2: VISA GLOBE */
+    .header-area {
+      position: absolute; top: 175px; left: 40px; right: 40px;
+      display: flex; flex-direction: column; align-items: center; z-index: 40;
+    }
+    #globeBack { position: absolute; inset: 0; z-index: 3; }
+    #globeFront { position: absolute; inset: 0; z-index: 15; }
+    .visa-core {
+      position: absolute; left: 540px; top: 1020px; transform: translate(-50%, -50%);
+      width: 470px; z-index: 8; display: flex; flex-direction: column; align-items: center;
+    }
+    .visa-card-shell {
+      width: 470px; border-radius: 28px; overflow: hidden;
+      border: 3px solid rgba(56, 189, 248, 0.85);
+      box-shadow: 0 0 80px rgba(37, 99, 235, 0.65), 0 0 140px rgba(124, 58, 237, 0.45);
+      position: relative;
+    }
+    .visa-card-shell img { width: 100%; display: block; }
+    .core-title-pill {
+      margin-top: -22px; z-index: 10; padding: 10px 34px; border-radius: 999px;
+      background: rgba(11, 16, 38, 0.94); border: 2px solid #a855f7;
+      font-size: 30px; font-weight: 900; box-shadow: 0 10px 30px rgba(0,0,0,0.65);
+    }
+    .orbit-badge { position: absolute; width: 146px; display: flex; flex-direction: column; align-items: center; gap: 6px; transform: translate(-50%, -50%); }
+    .badge-icon {
+      width: 108px; height: 108px; border-radius: 28px;
+      background: linear-gradient(155deg, rgba(24, 32, 68, 0.94), rgba(10, 14, 32, 0.96));
+      border: 2.5px solid rgba(56, 189, 248, 0.85);
+      box-shadow: 0 14px 36px rgba(0,0,0,0.7), 0 0 24px rgba(56, 189, 248, 0.35);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .badge-label {
+      padding: 3px 14px; border-radius: 999px; background: rgba(10, 14, 32, 0.92);
+      border: 1px solid rgba(168, 85, 247, 0.55); font-family: 'Orbitron', 'Cairo', sans-serif;
+      font-size: 18px; font-weight: 800; white-space: nowrap; direction: ltr;
+    }
+
+    /* SCENE 3: REAL VISA APP UI */
+    .phone-stage { position: relative; width: 520px; height: 1060px; margin-top: 36px; }
+    .phone-frame {
+      width: 100%; height: 100%; border-radius: 58px; padding: 14px;
+      background: linear-gradient(145deg, #334155, #0f172a 50%, #4c1d95);
+      box-shadow: 0 40px 100px rgba(0,0,0,0.85), 0 0 80px rgba(56,189,248,0.35);
+    }
+    .phone-screen { width: 100%; height: 100%; border-radius: 44px; overflow: hidden; position: relative; background: #0b1026; }
+    .phone-screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .svg-cursor { position: absolute; z-index: 25; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.7)); }
+    .glass-lens {
+      position: absolute; width: 220px; height: 220px; border-radius: 50%;
+      border: 4px solid #38bdf8; box-shadow: 0 0 40px rgba(56,189,248,0.6), inset 0 0 30px rgba(56,189,248,0.25);
+      background: rgba(56,189,248,0.08); backdrop-filter: brightness(1.18); z-index: 22; pointer-events: none;
+    }
+
+    /* SCENE 4: 3D TURNTABLE & FEATURES */
+    .visa-turntable {
+      width: 780px; border-radius: 38px; overflow: hidden;
+      border: 3px solid rgba(56,189,248,0.85);
+      box-shadow: 0 35px 95px rgba(0,0,0,0.85), 0 0 90px rgba(37,99,235,0.5);
+      position: relative;
+    }
+    .visa-turntable img { width: 100%; display: block; }
+    .cascade-row { display: flex; flex-direction: column; gap: 22px; width: 780px; margin-top: 44px; }
+    .cascade-card {
+      padding: 26px 38px; border-radius: 28px;
+      background: linear-gradient(145deg, rgba(30,41,82,0.88), rgba(15,23,42,0.94));
+      border: 2px solid rgba(168,85,247,0.6); font-size: 36px; font-weight: 900;
+      display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 18px 45px rgba(0,0,0,0.5);
+    }
+
+    /* SCENE 5: LOGO SHARDS LOCK */
+    .logo-lock-box { position: relative; width: 420px; height: 420px; display: flex; align-items: center; justify-content: center; }
+    .light-sweep { position: absolute; top: -60px; bottom: -60px; width: 140px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.88), transparent); transform: rotate(25deg); opacity: 0; }
+    .tracked-tagline { margin-top: 38px; font-family: 'Orbitron', sans-serif; font-size: 52px; font-weight: 900; color: #e0f2fe; direction: ltr; }
+    .cta-pill {
+      margin-top: 42px; padding: 26px 70px; border-radius: 999px;
+      background: linear-gradient(90deg, #2563eb, #7c3aed, #db2777);
+      font-size: 42px; font-weight: 900; box-shadow: 0 20px 60px rgba(124,58,237,0.65);
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <div id="camera">
+      <canvas id="bgCanvas" width="1080" height="1920"></canvas>
+      <canvas id="globeCanvas" width="1080" height="1920"></canvas>
+
+      <div class="hud-top">
+        <div class="brand-lock">
+          <div class="y-box"><svg width="42" height="42" viewBox="0 0 100 100" fill="none"><path d="M18 16H38L50 42L62 16H82L59 58V86H41V58L18 16Z" fill="#171b4d"/></svg></div>
+          <div class="brand-txt">YEMNAS</div>
+        </div>
+        <div class="pill-tag">VISA PLATINUM</div>
+      </div>
+
+      <!-- SCENE 1 (0.0 - 3.5s): YEMENI HOOK SLAM -->
+      <div class="scene" id="scene1">
+        <div class="title-xl" id="s1H1">باقي تدوّر <span class="grad-text">من يدفع لك؟!</span></div>
+        <div class="title-xl grad-text" id="s1H2" style="margin-top: 26px;">اشتراكاتك متوقفة؟</div>
+        <div class="title-md" id="s1Sub">الحل صار بيدك وفي جوالك</div>
+      </div>
+
+      <!-- SCENE 2 (3.5 - 9.5s): 3D VISA GLOBE -->
+      <div class="scene" id="scene2">
+        <div class="header-area">
+          <div class="title-lg">فيزا يمناس <span class="grad-text">تفتح لك العالم!</span></div>
+          <div class="title-md">ادفع في كل التطبيقات والمنصات باسمك</div>
+        </div>
+        <div id="globeBack"></div>
+        <div class="visa-core" id="visaCore">
+          <div class="visa-card-shell"><img src="assets/visa_card_ui.png" alt="Visa"></div>
+          <div class="core-title-pill">فيزا يمناس العالمية</div>
+        </div>
+        <div id="globeFront"></div>
+      </div>
+
+      <!-- SCENE 3 (9.5 - 15.0s): REAL VISA APP UI & READY TIERS -->
+      <div class="scene" id="scene3">
+        <div class="title-lg">اطلبها مباشرة <span class="grad-text">من التطبيق</span></div>
+        <div class="phone-stage" id="s3Phone">
+          <div class="phone-frame">
+            <div class="phone-screen">
+              <img src="assets/screen_visa.png" id="uiVisaMain">
+              <img src="mobile_shots/064_visa_ready_01_top.jpg" id="uiVisaReady" style="opacity:0;">
+              <div class="glass-lens" id="s3Lens" style="opacity:0;"></div>
+              <svg class="svg-cursor" id="s3Cursor" width="54" height="54" viewBox="0 0 24 24" fill="#ffffff" stroke="#0f172a" stroke-width="1.5">
+                <path d="M4 2l16 11-7 2 4 7-3 1.5-4-7-6 4z"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCENE 4 (15.0 - 19.5s): 3D TURNTABLE & ADVANTAGES -->
+      <div class="scene" id="scene4">
+        <div class="title-lg" style="margin-bottom: 42px;">قوة مالية <span class="grad-text">بدون تعقيد</span></div>
+        <div class="visa-turntable" id="s4Card"><img src="assets/visa_card_ui.png"></div>
+        <div class="cascade-row">
+          <div class="cascade-card" id="cc0"><span>صلاحية البطاقة</span><span class="grad-text">7 سنوات</span></div>
+          <div class="cascade-card" id="cc1"><span>الرسوم الشهرية</span><span class="grad-text">0 دولار</span></div>
+          <div class="cascade-card" id="cc2"><span>فئات جاهزة تبدأ من</span><span class="grad-text">$10</span></div>
+        </div>
+      </div>
+
+      <!-- SCENE 5 (19.5 - 24.0s): LOGO SHARDS LOCK & CTA -->
+      <div class="scene" id="scene5">
+        <div class="logo-lock-box">
+          <svg width="420" height="420" viewBox="0 0 200 200" style="overflow:visible;">
+            <g id="wireframeGroup" stroke="#38bdf8" stroke-width="2.5" fill="none">
+              <polygon points="36,32 76,32 100,84" stroke-dasharray="240" id="wf0"/>
+              <polygon points="164,32 124,32 100,84" stroke-dasharray="240" id="wf1"/>
+              <polygon points="76,32 124,32 100,84" stroke-dasharray="240" id="wf2"/>
+              <polygon points="82,116 118,116 100,172" stroke-dasharray="240" id="wf3"/>
+              <polygon points="82,116 100,84 118,116" stroke-dasharray="240" id="wf4"/>
+            </g>
+            <g id="shardsGroup">
+              <polygon class="shard" points="36,32 76,32 100,84" fill="#ffffff"/>
+              <polygon class="shard" points="164,32 124,32 100,84" fill="#e2e8f0"/>
+              <polygon class="shard" points="76,32 100,84 82,116" fill="#cbd5e1"/>
+              <polygon class="shard" points="124,32 100,84 118,116" fill="#94a3b8"/>
+              <polygon class="shard" points="82,116 118,116 100,172" fill="#ffffff"/>
+              <polygon class="shard" points="82,116 100,172 82,172" fill="#e2e8f0"/>
+              <polygon class="shard" points="118,116 100,172 118,172" fill="#cbd5e1"/>
+            </g>
+          </svg>
+          <div class="light-sweep" id="lightSweep"></div>
+        </div>
+        <div class="tracked-tagline" id="trackedTag">YEMENAS.COM</div>
+        <div class="cta-pill" id="finalCta">اطلب بطاقة فيزا يمناس الحين!</div>
+      </div>
+    </div>
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const DURATION = 24.0;
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const invLerp = (a, b, v) => clamp((v - a) / (b - a));
+    const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+    const easeInOutCubic = t => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2;
+    const easeOutBack = (t, s = 1.70158) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+
+    const APPS = [
+      { label: 'ChatGPT', svg: '<svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>' },
+      { label: 'Claude', svg: '<svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#fb923c" stroke-width="2.4" stroke-linecap="round"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/></svg>' },
+      { label: 'Apple Pay', svg: '<svg width="58" height="58" viewBox="0 0 24 24" fill="#ffffff"><path d="M16.5 12.6c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.1.8-.6 0-1.6-.7-2.7-.7-1.4 0-2.7.8-3.4 2.1-1.5 2.5-.4 6.3 1 8.3.7 1 1.5 2.1 2.6 2.1 1 0 1.4-.7 2.7-.7 1.2 0 1.6.7 2.7.7 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.2-.8-2.2-3.2zM14.4 6.3c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.5-1.2z"/></svg>' },
+      { label: 'Google Play', svg: '<svg width="56" height="56" viewBox="0 0 24 24"><polygon points="4,2 21,12 4,22" fill="#38bdf8"/><polygon points="4,2 14,12 4,12" fill="#34d399"/><polygon points="4,12 14,12 4,22" fill="#fbbf24"/></svg>' },
+      { label: 'Binance', svg: '<svg width="58" height="58" viewBox="0 0 24 24" fill="#f59e0b"><polygon points="12,3 17,8 14.5,10.5 12,8 9.5,10.5 7,8"/><polygon points="12,21 17,16 14.5,13.5 12,16 9.5,13.5 7,16"/><polygon points="3,12 5.5,9.5 8,12 5.5,14.5"/><polygon points="21,12 18.5,9.5 16,12 18.5,14.5"/><polygon points="12,9.5 14.5,12 12,14.5 9.5,12"/></svg>' },
+      { label: 'OKX', svg: '<svg width="54" height="54" viewBox="0 0 24 24" fill="#ffffff"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/></svg>' },
+      { label: 'Bybit', svg: '<svg width="64" height="40" viewBox="0 0 64 24"><text x="32" y="17" text-anchor="middle" fill="#fbbf24" font-family="Orbitron,sans-serif" font-weight="900" font-size="14">BYBIT</text></svg>' },
+      { label: 'Netflix', svg: '<svg width="52" height="52" viewBox="0 0 24 24" fill="#ef4444"><path d="M5 2h4l6 15V2h4v20h-4L9 7v15H5V2z"/></svg>' },
+      { label: 'Spotify', svg: '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M7.5 10c3-1 6.5-.8 9.5.8M8.5 13.5c2.2-.7 5-.5 7.2.6M9.5 16.5c1.5-.4 3.5-.3 5 .4"/></svg>' },
+      { label: 'Amazon', svg: '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"><path d="M4 15c5 4 11 4 16 0"/><path d="M17 13l3 2-1.5 3"/><text x="12" y="11" text-anchor="middle" fill="#fff" stroke="none" font-family="Orbitron,sans-serif" font-weight="900" font-size="11">a</text></svg>' },
+      { label: 'Steam', svg: '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2"><circle cx="15" cy="9" r="4"/><circle cx="7" cy="16" r="3"/><path d="M11.5 11.5L9 14"/></svg>' },
+      { label: 'Meta Ads', svg: '<svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.4"><path d="M7 16c-2.5 0-4-2-4-4.5C3 8.5 5 6.5 7.5 6.5c2.8 0 4.5 3 6.5 6 2 3 3.7 4 5.5 4 2 0 3.5-1.5 3.5-4s-1.5-4.5-3.5-4.5c-2.2 0-4 2.5-6 6-2 3.5-3.8 5-6.5 5z"/></svg>' }
+    ];
+
+    const globeBack = document.getElementById('globeBack'), globeFront = document.getElementById('globeFront');
+    const badges = APPS.map((app, i) => {
+      const phi = Math.acos(1 - 2 * (i + 0.5) / APPS.length);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const el = document.createElement('div');
+      el.className = 'orbit-badge';
+      el.innerHTML = `<div class="badge-icon">${app.svg}</div><div class="badge-label">${app.label}</div>`;
+      globeFront.appendChild(el);
+      return { el, phi, theta, i };
+    });
+
+    const shardOffsets = [
+      { x: -240, y: -180, r: -45 }, { x: 240, y: -180, r: 45 },
+      { x: -260, y: 40, r: -30 }, { x: 260, y: 40, r: 30 },
+      { x: 0, y: 260, r: 15 }, { x: -180, y: 220, r: -40 }, { x: 180, y: 220, r: 40 }
+    ];
+
+    const bgCtx = document.getElementById('bgCanvas').getContext('2d');
+    const globeCtx = document.getElementById('globeCanvas').getContext('2d');
+    const shockwaves = [0.1, 3.5, 9.5, 15.0, 19.5, 21.1];
+
+    function sceneAlpha(t, s, e, f = 0.28) {
+      if (t < s - f || t > e + f) return 0;
+      return Math.min(invLerp(s - f*0.2, s + f, t), 1 - invLerp(e - f, e + f*0.2, t));
+    }
+
+    function drawBgAndRings(t, globeAlpha) {
+      bgCtx.clearRect(0, 0, 1080, 1920);
+      globeCtx.clearRect(0, 0, 1080, 1920);
+      for (const sw of shockwaves) {
+        const dt = t - sw;
+        if (dt >= 0 && dt < 0.85) {
+          const p = dt / 0.85;
+          bgCtx.save(); bgCtx.globalAlpha = (1 - p) * 0.65; bgCtx.strokeStyle = '#38bdf8';
+          bgCtx.lineWidth = 10 * (1 - p); bgCtx.beginPath();
+          bgCtx.arc(540, 960, easeOutCubic(p) * 1050, 0, Math.PI * 2); bgCtx.stroke(); bgCtx.restore();
+        }
+      }
+      if (globeAlpha > 0) {
+        const rotY = (t - 3.5) * 0.72;
+        globeCtx.save(); globeCtx.globalAlpha = globeAlpha;
+        globeCtx.translate(540, 1020); globeCtx.rotate(-0.22);
+        for (const lat of [-0.65, -0.32, 0.0, 0.32, 0.65]) {
+          const rx = Math.cos(lat) * 435, yLat = Math.sin(lat) * 435;
+          globeCtx.strokeStyle = 'rgba(56, 189, 248, 0.25)'; globeCtx.lineWidth = 2;
+          globeCtx.beginPath(); globeCtx.ellipse(0, yLat, rx, rx * 0.34, 0, 0, Math.PI * 2); globeCtx.stroke();
+        }
+        for (let d = 0; d < 56; d++) {
+          const a = (d / 56) * Math.PI * 2 + rotY * 0.55;
+          globeCtx.fillStyle = 'rgba(168, 85, 247, 0.55)';
+          globeCtx.beginPath(); globeCtx.arc(Math.cos(a)*465, Math.sin(a)*465*0.56, 4, 0, Math.PI * 2); globeCtx.fill();
+        }
+        globeCtx.restore();
+      }
+    }
+
+    window.setTime = function(t) {
+      t = clamp(t, 0, DURATION);
+      const a2 = sceneAlpha(t, 3.5, 9.5, 0.28);
+      drawBgAndRings(t, a2);
+
+      // Camera punch on Logo Thud (21.1s)
+      const thudDt = t - 21.1;
+      const camScale = (thudDt >= 0 && thudDt < 0.45) ? 1 + 0.05 * Math.sin((thudDt/0.45)*Math.PI) : 1;
+      document.getElementById('camera').style.transform = `scale(${camScale})`;
+
+      // SCENE 1 (0.0 - 3.5s)
+      const s1 = document.getElementById('scene1'), a1 = sceneAlpha(t, 0.0, 3.5, 0.25);
+      s1.style.opacity = a1;
+      if (a1 > 0) {
+        const p1 = easeOutBack(invLerp(0.1, 0.7, t)), p2 = easeOutBack(invLerp(1.2, 1.8, t)), p3 = easeOutCubic(invLerp(1.9, 2.5, t));
+        document.getElementById('s1H1').style.transform = `scale(${0.75 + 0.25 * p1})`;
+        document.getElementById('s1H2').style.opacity = clamp(p2); document.getElementById('s1H2').style.transform = `scale(${0.75 + 0.25 * p2})`;
+        document.getElementById('s1Sub').style.opacity = p3;
+      }
+
+      // SCENE 2 (3.5 - 9.5s): 3D VISA GLOBE
+      const s2 = document.getElementById('scene2');
+      s2.style.opacity = a2;
+      if (a2 > 0) {
+        const rotY = (t - 3.5) * 0.72, tiltX = 0.30;
+        const coreP = easeOutBack(invLerp(3.55, 4.15, t));
+        document.getElementById('visaCore').style.transform = `translate(-50%, -50%) scale(${0.65 + 0.35 * coreP}) rotate(${Math.sin(t * 1.2) * 2}deg)`;
+        badges.forEach(({ el, phi, theta, i }) => {
+          const pop = easeOutBack(invLerp(3.75 + i * 0.08, 4.3 + i * 0.08, t));
+          const R = 430 * pop;
+          const x0 = R * Math.sin(phi) * Math.cos(theta + rotY), y0 = R * Math.cos(phi), z0 = R * Math.sin(phi) * Math.sin(theta + rotY);
+          const y = y0 * Math.cos(tiltX) - z0 * Math.sin(tiltX), z = y0 * Math.sin(tiltX) + z0 * Math.cos(tiltX);
+          const depth = (z + 430) / 860;
+          if (z < 0 && el.parentElement !== globeBack) globeBack.appendChild(el);
+          if (z >= 0 && el.parentElement !== globeFront) globeFront.appendChild(el);
+          el.style.left = `${540 + x0}px`; el.style.top = `${1020 + y}px`;
+          el.style.transform = `translate(-50%, -50%) scale(${lerp(0.52, 1.22, depth)})`;
+          el.style.opacity = lerp(0.28, 1.0, depth) * clamp(pop);
+          el.style.zIndex = Math.round(z + 500);
+        });
+      }
+
+      // SCENE 3 (9.5 - 15.0s): REAL VISA APP UI
+      const s3 = document.getElementById('scene3'), a3 = sceneAlpha(t, 9.5, 15.0, 0.28);
+      s3.style.opacity = a3;
+      if (a3 > 0) {
+        const pIn = easeOutCubic(invLerp(9.5, 10.2, t));
+        const rotY = lerp(-18, 10, invLerp(9.5, 15.0, t));
+        document.getElementById('s3Phone').style.transform = `translateY(${(1 - pIn) * 140}px) rotateY(${rotY}deg)`;
+
+        // Cursor moves to "فئات جاهزة" tab (~top left of screen) and clicks at 12.2s
+        const curMove = easeOutCubic(invLerp(10.6, 11.9, t));
+        const cur = document.getElementById('s3Cursor');
+        cur.style.left = `${lerp(360, 88, curMove)}px`; cur.style.top = `${lerp(560, 128, curMove)}px`;
+        const clickP = (t >= 12.0 && t <= 12.25) ? Math.sin(invLerp(12.0, 12.25, t)*Math.PI) : 0;
+        cur.style.transform = `scale(${1 - clickP * 0.22})`;
+        cur.style.opacity = invLerp(10.5, 10.8, t) * (1 - invLerp(12.4, 12.7, t));
+
+        // Crossfade Visa Main UI -> Ready Tiers UI at 12.2s
+        const readyP = easeInOutCubic(invLerp(12.2, 12.7, t));
+        document.getElementById('uiVisaMain').style.opacity = 1 - readyP;
+        document.getElementById('uiVisaReady').style.opacity = readyP;
+
+        // Glass lens glides over card prices
+        const lensP = invLerp(12.9, 14.8, t);
+        const lens = document.getElementById('s3Lens');
+        lens.style.opacity = lensP > 0 && lensP < 1 ? 1 : 0;
+        lens.style.left = `${lerp(60, 220, lensP)}px`; lens.style.top = `${lerp(240, 420, Math.sin(lensP*Math.PI))}px`;
+      }
+
+      // SCENE 4 (15.0 - 19.5s): 3D TURNTABLE & CASCADE
+      const s4 = document.getElementById('scene4'), a4 = sceneAlpha(t, 15.0, 19.5, 0.25);
+      s4.style.opacity = a4;
+      if (a4 > 0) {
+        const pCard = easeOutBack(invLerp(15.05, 15.65, t));
+        document.getElementById('s4Card').style.transform = `scale(${0.75 + 0.25 * pCard}) rotateY(${Math.sin((t - 15.0)*1.6)*14}deg)`;
+        [0, 1, 2].forEach(i => {
+          const p = easeOutBack(invLerp(15.5 + i * 0.25, 16.05 + i * 0.25, t));
+          const el = document.getElementById(`cc${i}`);
+          el.style.opacity = clamp(p);
+          el.style.transform = `translateY(${(1 - p) * 60}px) scale(${0.85 + 0.15 * p})`;
+        });
+      }
+
+      // SCENE 5 (19.5 - 24.0s): LOGO SHARDS LOCK
+      const s5 = document.getElementById('scene5'), a5 = sceneAlpha(t, 19.5, 24.2, 0.25);
+      s5.style.opacity = a5;
+      if (a5 > 0) {
+        const wfP = easeOutCubic(invLerp(19.55, 20.3, t));
+        [0,1,2,3,4].forEach(i => { document.getElementById(`wf${i}`).style.strokeDashoffset = 240 * (1 - wfP); });
+        document.getElementById('wireframeGroup').style.opacity = 1 - invLerp(20.85, 21.15, t);
+        document.querySelectorAll('#shardsGroup .shard').forEach((sh, i) => {
+          const sp = easeOutBack(invLerp(20.2 + i * 0.08, 20.9 + i * 0.08, t), 1.35);
+          const off = shardOffsets[i];
+          sh.style.opacity = clamp(sp * 1.5); sh.style.transformOrigin = '100px 100px';
+          sh.style.transform = `translate(${lerp(off.x, 0, sp)}px, ${lerp(off.y, 0, sp)}px) rotate(${lerp(off.r, 0, sp)}deg) scale(${0.4 + 0.6 * sp})`;
+        });
+        const swP = invLerp(21.15, 21.9, t), sweep = document.getElementById('lightSweep');
+        sweep.style.opacity = swP > 0 && swP < 1 ? 0.85 : 0; sweep.style.left = `${lerp(-180, 480, swP)}px`;
+        const tagP = easeOutCubic(invLerp(21.3, 22.0, t)), tag = document.getElementById('trackedTag');
+        tag.style.opacity = tagP; tag.style.letterSpacing = `${lerp(28, 8, tagP)}px`;
+        const ctaP = easeOutBack(invLerp(21.8, 22.4, t)), cta = document.getElementById('finalCta');
+        cta.style.opacity = clamp(ctaP); cta.style.transform = `scale(${0.75 + 0.25 * ctaP})`;
+      }
+    };
+  </script>
+</body>
+</html>
