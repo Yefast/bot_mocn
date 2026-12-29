@@ -129,13 +129,66 @@ function loadYemenasArchivePrompt(string $baseDir): string {
     $archDir = "{$baseDir}/yemenas_archive";
     if (!is_dir($archDir)) return '';
     $parts = [];
-    foreach (['01_brand_colors_typography.md', '02_services_and_assets.md', '04_voiceover_and_scripts.md', 'yemenas_motion_strategy.md'] as $doc) {
-        $p = "{$archDir}/{$doc}";
-        if (file_exists($p)) {
-            $parts[] = "=== {$doc} ===\n" . mb_substr((string)file_get_contents($p), 0, 2200);
+    $searchDirs = [$archDir, "{$archDir}/yemenas-motion/04_Brand_Kit", "{$archDir}/yemenas-motion/05_Analysis_and_Guides"];
+    $docs = [
+        '01_brand_colors_typography.md',
+        '02_services_and_assets.md',
+        '03_motion_styles_catalog.md',
+        '04_voiceover_and_scripts.md',
+        'yemenas_motion_strategy.md',
+        'yemenas_marketing_master_plan.md',
+        '01_Videos_catalog.md',
+    ];
+    foreach ($docs as $doc) {
+        foreach ($searchDirs as $dir) {
+            $p = "{$dir}/{$doc}";
+            if (file_exists($p)) {
+                $parts[] = "=== {$doc} ===\n" . mb_substr((string)file_get_contents($p), 0, 2000);
+                break;
+            }
+        }
+    }
+
+    $svgPath = "{$archDir}/yemenas-motion/07_Logo_Assets/yemenas_logo_icon.svg";
+    if (file_exists($svgPath)) {
+        $parts[] = "=== Official YEMENAS SVG Logo ===\n" . mb_substr((string)file_get_contents($svgPath), 0, 2500);
+    }
+
+    $engineDir = "{$archDir}/yemenas-motion/02_Motion_Engine";
+    if (is_dir($engineDir)) {
+        $htmlFiles = glob("{$engineDir}/*.html") ?: [];
+        if (!empty($htmlFiles)) {
+            $names = array_map('basename', $htmlFiles);
+            $parts[] = "=== Reference Motion HTML Templates (02_Motion_Engine) ===\n" . implode(', ', $names);
+        }
+        $refSample = "{$engineDir}/all_services_master.html";
+        if (!file_exists($refSample)) $refSample = "{$engineDir}/p2p_masterpiece.html";
+        if (file_exists($refSample)) {
+            $parts[] = "=== Visual Craft Reference (" . basename($refSample) . " excerpt) ===\n" . mb_substr((string)file_get_contents($refSample), 0, 3500);
         }
     }
     return implode("\n\n", $parts);
+}
+
+function loadYemenasVisualReferences(string $baseDir, int $limit = 3): array {
+    $candidates = [
+        "{$baseDir}/yemenas_archive/assets/screen_home2.png",
+        "{$baseDir}/yemenas_archive/assets/screen_visa.png",
+        "{$baseDir}/yemenas_archive/assets/screen_trading.png",
+        "{$baseDir}/yemenas_archive/06_Posters_and_Designs/Meta_Ads/Portrait_4x5/meta_ad_visa_1080x1350.png",
+        "{$baseDir}/yemenas_archive/06_Posters_and_Designs/WhatsApp_Status/wa_status_p2p_pay_1080x1920.png",
+    ];
+    $out = [];
+    foreach ($candidates as $path) {
+        if (count($out) >= $limit) break;
+        if (!file_exists($path)) continue;
+        $bin = @file_get_contents($path);
+        if ($bin === false || strlen($bin) < 1000) continue;
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $mime = $ext === 'png' ? 'image/png' : 'image/jpeg';
+        $out[] = ['data_url' => "data:{$mime};base64," . base64_encode($bin), 'rel_path' => basename($path)];
+    }
+    return $out;
 }
 
 function tryRenderMp4FromHtml(string $htmlPath, string $mp4Path, int $durationSec = 20, string $audioPath = ''): array {
@@ -300,9 +353,10 @@ function handleDirectClaudeMessages(array $cfg, array $messages, string $baseDir
 
     $apiMsgs = [['role' => 'system', 'content' => $sys]];
     foreach ($history as $h) $apiMsgs[] = $h;
-    if (!empty($activeImages)) {
+    $visionImages = !empty($activeImages) ? $activeImages : loadYemenasVisualReferences($baseDir, 3);
+    if (!empty($visionImages)) {
         $parts = [['type' => 'text', 'text' => $combinedText]];
-        foreach ($activeImages as $im) $parts[] = ['type' => 'image_url', 'image_url' => ['url' => $im['data_url']]];
+        foreach ($visionImages as $im) $parts[] = ['type' => 'image_url', 'image_url' => ['url' => $im['data_url']]];
         $apiMsgs[] = ['role' => 'user', 'content' => $parts];
     } else {
         $apiMsgs[] = ['role' => 'user', 'content' => $combinedText];

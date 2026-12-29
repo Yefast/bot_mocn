@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="512" viewBox="0 0 1600 512" fill="none">
+  <rect x="32" y="32" width="448" height="448" rx="105" fill="#FFFFFF"/>
+  <path d="M115 109H201L256 227L311 109H397L297 292V410H215V292L115 109Z" fill="#171B4D"/>
+  <text x="560" y="318" fill="#FFFFFF" font-family="Orbitron, Segoe UI, Arial, sans-serif" font-weight="900" font-size="168" letter-spacing="18">YEMNAS</text>
+</svg>
