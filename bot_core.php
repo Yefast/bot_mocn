@@ -118,11 +118,33 @@ function transcribeAudioWithElevenLabs(string $elKey, string $absAudioPath): arr
     if ($http >= 400 || empty($dec['text'])) return ['ok' => false, 'text' => ''];
 
     $duration = 0;
+    $beats = [];
     if (!empty($dec['words']) && is_array($dec['words'])) {
         $lastW = end($dec['words']);
         $duration = (float)($lastW['end'] ?? 0);
+
+        $buf = [];
+        $segStart = null;
+        $segEnd = 0.0;
+        foreach ($dec['words'] as $w) {
+            $wt = trim((string)($w['text'] ?? ''));
+            if ($wt === '') continue;
+            $ws = (float)($w['start'] ?? 0);
+            $we = (float)($w['end'] ?? $ws);
+            if ($segStart === null) $segStart = $ws;
+            $buf[] = $wt;
+            $segEnd = $we;
+            if (($segEnd - $segStart) >= 4.2 || preg_match('/[.،!؟…]$/u', $wt)) {
+                $beats[] = sprintf('[%02d:%02d -> %02d:%02d] %s', (int)floor($segStart / 60), (int)floor($segStart) % 60, (int)floor($segEnd / 60), (int)ceil($segEnd) % 60, implode(' ', $buf));
+                $buf = [];
+                $segStart = null;
+            }
+        }
+        if (!empty($buf) && $segStart !== null) {
+            $beats[] = sprintf('[%02d:%02d -> %02d:%02d] %s', (int)floor($segStart / 60), (int)floor($segStart) % 60, (int)floor($segEnd / 60), (int)ceil($segEnd) % 60, implode(' ', $buf));
+        }
     }
-    return ['ok' => true, 'text' => trim((string)$dec['text']), 'duration' => $duration];
+    return ['ok' => true, 'text' => trim((string)$dec['text']), 'duration' => $duration, 'beats' => implode("\n", array_slice($beats, 0, 14))];
 }
 
 function loadYemenasArchivePrompt(string $baseDir): string {
@@ -189,6 +211,28 @@ function loadYemenasVisualReferences(string $baseDir, int $limit = 3): array {
         $out[] = ['data_url' => "data:{$mime};base64," . base64_encode($bin), 'rel_path' => basename($path)];
     }
     return $out;
+}
+
+function loadMotionSkillsPrompt(string $baseDir, bool $hasAudio = false): string {
+    $skillsDir = "{$baseDir}/skills";
+    if (!is_dir($skillsDir)) return '';
+    $files = [
+        '01_cinematic_storyboard.md',
+        '02_kinetic_typography_rtl.md',
+        '03_3d_camera_physics.md',
+        '04_vector_4k_craft.md',
+    ];
+    if ($hasAudio) {
+        $files[] = '05_audio_sync_sfx.md';
+    }
+    $parts = [];
+    foreach ($files as $f) {
+        $p = "{$skillsDir}/{$f}";
+        if (file_exists($p)) {
+            $parts[] = trim((string)file_get_contents($p));
+        }
+    }
+    return implode("\n\n", $parts);
 }
 
 function tryRenderMp4FromHtml(string $htmlPath, string $mp4Path, int $durationSec = 20, string $audioPath = ''): array {
@@ -268,7 +312,7 @@ function handleDirectClaudeMessages(array $cfg, array $messages, string $baseDir
                     $absAudio = "{$prodDir}/{$audioName}";
                     file_put_contents($absAudio, $dl['bin']);
                     $stt = transcribeAudioWithElevenLabs($elKey, $absAudio);
-                    $newAudioMeta = ['file' => $audioName, 'abs' => $absAudio, 'duration' => (int)ceil($stt['duration'] ?: ($msg['document']['duration'] ?? 20)), 'transcript' => $stt['text'] ?? ''];
+                    $newAudioMeta = ['file' => $audioName, 'abs' => $absAudio, 'duration' => (int)ceil($stt['duration'] ?: ($msg['document']['duration'] ?? 20)), 'transcript' => $stt['text'] ?? '', 'beats' => $stt['beats'] ?? ''];
                 }
             }
         }
@@ -284,7 +328,7 @@ function handleDirectClaudeMessages(array $cfg, array $messages, string $baseDir
                 file_put_contents($absAudio, $dl['bin']);
                 $stt = transcribeAudioWithElevenLabs($elKey, $absAudio);
                 $dur = (int)ceil($stt['duration'] ?: ($audObj['duration'] ?? 20));
-                $newAudioMeta = ['file' => $audioName, 'abs' => $absAudio, 'duration' => $dur, 'transcript' => $stt['text'] ?? ''];
+                $newAudioMeta = ['file' => $audioName, 'abs' => $absAudio, 'duration' => $dur, 'transcript' => $stt['text'] ?? '', 'beats' => $stt['beats'] ?? ''];
             }
         }
     }
@@ -333,19 +377,21 @@ function handleDirectClaudeMessages(array $cfg, array $messages, string $baseDir
     $history = file_exists($histFile) ? (json_decode((string)file_get_contents($histFile), true) ?: []) : [];
     $history = array_slice($history, -8);
     $yemenasContext = loadYemenasArchivePrompt($baseDir);
+    $skillsContext = loadMotionSkillsPrompt($baseDir, $activeAudio !== null);
     $lastHtmlContext = file_exists($lastHtmlFile) ? mb_substr((string)file_get_contents($lastHtmlFile), 0, 12000) : '';
 
     $savedShotsInfo = !empty($activeImages)
         ? ("مسارات لقطات الشاشة المحفوظة للمستخدم (في نفس مجلد productions/):\n" . implode("\n", array_map(fn($x) => "- ./" . $x['rel_path'], $activeImages)))
         : '';
     $audioInfo = $activeAudio
-        ? ("ملف التعليق الصوتي للمستخدم (في نفس مجلد productions/):\n- ./{$activeAudio['file']} (المدة: {$activeAudio['duration']} ثانية)\n- النص الصوتي المفرّغ:\n{$activeAudio['transcript']}")
+        ? ("ملف التعليق الصوتي للمستخدم (في نفس مجلد productions/):\n- ./{$activeAudio['file']} (المدة: {$activeAudio['duration']} ثانية)\n- النص الصوتي المفرّغ:\n{$activeAudio['transcript']}" . (!empty($activeAudio['beats']) ? ("\n- التوقيتات الزمنية للجمل (زامن كل مشهد مع توقيته):\n{$activeAudio['beats']}") : ''))
         : '';
 
     $sys = "أنت Claude (مخرج ومصمم ومبرمج موشن جرافيك عالمي) تتواصل مع المستخدم عبر تيليجرام بدون أي وسيط.\n"
         . "- حلّل الصور ولقطات الشاشة المرفقة بدقة.\n"
-        . "- عند طلب موشن جرافيك أو بوستر أو تعديل الموشن السابق: أخرج ملف HTML واحد ذاتي الاحتواء كامل من <!doctype html> إلى </html> مع GSAP 3.12.5 وخطوط عربية Cairo/Orbitron واتجاه dir=\"rtl\" بدقة 4K Vector حادة (1080x1920 متجاوب).\n"
-        . "- استخدم لقطات الشاشة المرفقة (إن وجدت) عبر مسارها النسبي `./shot_...` داخل إطارات هواتف 3D، وزامن الصوت المرفق عبر `<audio id=\"voAudio\" src=\"./vo_...\" autoplay></audio>` مع مشاهد الـ Timeline.\n\n"
+        . "- عند طلب موشن جرافيك أو بوستر أو تعديل الموشن السابق: أخرج ملف HTML واحد ذاتي الاحتواء كامل من <!doctype html> إلى </html> مع GSAP 3.12.5 وخطوط عربية IBM Plex Sans Arabic / Cairo وSpace Grotesk واتجاه dir=\"rtl\" بدقة 4K Vector حادة (1080x1920 متجاوب).\n"
+        . "- استخدم لقطات الشاشة المرفقة (إن وجدت) عبر مسارها النسبي `./shot_...` داخل إطارات هواتف 3D، وزامن الصوت المرفق عبر `<audio id=\"voAudio\" src=\"./vo_...\" preload=\"auto\"></audio>` مع مشاهد الـ Timeline.\n\n"
+        . ($skillsContext !== '' ? "=== مهارات وقواعد الإخراج والتحريك الإلزامية ===\n{$skillsContext}\n\n" : '')
         . ($savedShotsInfo !== '' ? "{$savedShotsInfo}\n\n" : '')
         . ($audioInfo !== '' ? "{$audioInfo}\n\n" : '')
         . ($yemenasContext !== '' ? "=== أرشيف ومرجع يمناس الرسمي ===\n{$yemenasContext}\n\n" : '')
